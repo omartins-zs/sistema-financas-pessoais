@@ -212,6 +212,79 @@ const bindEvents = () => {
   dom.editType?.addEventListener('change', onEditTypeChange);
   dom.inputCategory?.addEventListener('change', onCategoryChange);
   dom.editCategory?.addEventListener('change', onEditCategoryChange);
+
+  // Controles do orçamento semanal (ciclo do cartão)
+  dom.weeklyDistributeInput?.addEventListener('input', onWeeklyDistributeInput);
+  dom.weeklyDistributeInput?.addEventListener('change', commitWeeklyDistribute);
+  dom.weeklyDistributeInput?.addEventListener('blur', commitWeeklyDistribute);
+  dom.weeklyDistributeInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      dom.weeklyDistributeInput.blur();
+    }
+  });
+  dom.btnWeeklyResetDistribute?.addEventListener('click', resetWeeklyDistribute);
+  dom.weeklyClosingDayInput?.addEventListener('change', onWeeklyClosingDayChange);
+  document.querySelectorAll('[data-weekly-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => onWeeklyModeChange(btn.dataset.weeklyMode));
+  });
+};
+
+const onWeeklyDistributeInput = () => {
+  const raw = dom.weeklyDistributeInput?.value?.trim() ?? '';
+  const preview = raw === '' ? null : parseValue(raw);
+  renderWeeklyBudget(getCurrentEntries(), preview);
+};
+
+const commitWeeklyDistribute = () => {
+  const raw = dom.weeklyDistributeInput?.value?.trim() ?? '';
+  const monthKey = getMonthKey(currentDate);
+  const entries = getCurrentEntries();
+  const summary = calculateSummary(entries);
+  const margem = Math.max(0, arredondaCentavos(summary.income - summary.expense - summary.investment));
+
+  if (raw === '') {
+    if (getCustomWeeklyDistribute(monthKey) !== null) {
+      saveWeeklyBudgetConfig({ monthKey, customValor: null });
+    }
+    renderWeeklyBudget(entries);
+    return;
+  }
+
+  const parsed = arredondaCentavos(parseValue(raw));
+  const currentCustom = getCustomWeeklyDistribute(monthKey);
+  // Se digitou exatamente a margem total disponível, volta para o modo automático
+  if (Math.abs(parsed - margem) < 0.005) {
+    if (currentCustom !== null) {
+      saveWeeklyBudgetConfig({ monthKey, customValor: null });
+    }
+  } else if (currentCustom === null || Math.abs(currentCustom - parsed) >= 0.005) {
+    saveWeeklyBudgetConfig({ monthKey, customValor: parsed });
+  }
+  renderWeeklyBudget(entries);
+};
+
+const resetWeeklyDistribute = () => {
+  const monthKey = getMonthKey(currentDate);
+  saveWeeklyBudgetConfig({ monthKey, customValor: null });
+  renderWeeklyBudget(getCurrentEntries());
+};
+
+const onWeeklyClosingDayChange = () => {
+  const parsed = normalizeClosingDay(dom.weeklyClosingDayInput?.value);
+  if (dom.weeklyClosingDayInput) dom.weeklyClosingDayInput.value = String(parsed);
+  if (parsed !== getWeeklyBudgetConfig().fechamento) {
+    saveWeeklyBudgetConfig({ fechamento: parsed });
+  }
+  renderWeeklyBudget(getCurrentEntries());
+};
+
+const onWeeklyModeChange = (mode) => {
+  const normalized = mode === 'igual' ? 'igual' : 'proporcional';
+  if (normalized !== getWeeklyBudgetConfig().modo) {
+    saveWeeklyBudgetConfig({ modo: normalized });
+  }
+  renderWeeklyBudget(getCurrentEntries());
 };
 
 const onCategoryChange = () => {

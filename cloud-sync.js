@@ -463,6 +463,36 @@ const AppStorage = (() => {
       if (appR.categoriasPapel) mergedApp.categoriasPapel = appR.categoriasPapel;
     }
 
+    // Orçamento semanal (fechamento do cartão, modo e valor personalizado por mês): merge por timestamp
+    const orcL = appL.orcamentoSemanal && typeof appL.orcamentoSemanal === 'object' ? appL.orcamentoSemanal : null;
+    const orcR = appR.orcamentoSemanal && typeof appR.orcamentoSemanal === 'object' ? appR.orcamentoSemanal : null;
+    if (orcL || orcR) {
+      const tOrcL = Number(orcL?._updatedAt) || 0;
+      const tOrcR = Number(orcR?._updatedAt) || 0;
+      const baseOrc = (tOrcR > tOrcL || (!preferLocalOnTie && tOrcR === tOrcL && orcR))
+        ? { ...(orcL || {}), ...(orcR || {}) }
+        : { ...(orcR || {}), ...(orcL || {}) };
+      const porMes = {};
+      const mesesOrc = new Set([
+        ...Object.keys(orcR?.porMes || {}),
+        ...Object.keys(orcL?.porMes || {})
+      ]);
+      mesesOrc.forEach((m) => {
+        const mL = orcL?.porMes?.[m];
+        const mR = orcR?.porMes?.[m];
+        if (!mL) { porMes[m] = mR; return; }
+        if (!mR) { porMes[m] = mL; return; }
+        const tmL = Number(mL._updatedAt) || 0;
+        const tmR = Number(mR._updatedAt) || 0;
+        porMes[m] = (tmR > tmL || (!preferLocalOnTie && tmR === tmL)) ? mR : mL;
+      });
+      mergedApp.orcamentoSemanal = {
+        ...baseOrc,
+        porMes,
+        _updatedAt: Math.max(tOrcL, tOrcR)
+      };
+    }
+
     // Histórico: união completa sem perda
     mergedApp.historico = mergeHistorico(appL.historico, appR.historico);
     mergedApp._updatedAt = Math.max(Number(appL._updatedAt) || 0, Number(appR._updatedAt) || 0, Date.now());

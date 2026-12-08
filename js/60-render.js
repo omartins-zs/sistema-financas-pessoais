@@ -452,6 +452,156 @@ const renderSection = ({ entries, bodyEl, cardsEl, tableWrapper, emptyEl, valueC
   }
 };
 
+const renderWeekCard = (week) => {
+  const statusLabel = week.status === 'atual'
+    ? 'Em andamento'
+    : week.status === 'concluida'
+      ? 'Concluída'
+      : 'Próxima';
+
+  const statusIcon = week.status === 'atual'
+    ? 'bi-broadcast'
+    : week.status === 'concluida'
+      ? 'bi-check-circle-fill'
+      : 'bi-calendar3';
+
+  let progressText = '';
+  if (week.status === 'atual') {
+    const todayItem = week.dayItems.find((d) => d.state === 'hoje');
+    const faltam = week.remainingDaysInWeek;
+    const sufixoFaltam = faltam === 0
+      ? 'último dia da semana'
+      : faltam === 1
+        ? 'falta 1 dia'
+        : `faltam ${faltam} dias`;
+    progressText = `Dia ${week.currentDayInWeek} de ${week.days}${todayItem ? ` · ${todayItem.weekdayShort}, ${todayItem.dateLabel}` : ''} · ${sufixoFaltam}`;
+  } else if (week.status === 'concluida') {
+    progressText = `Concluída · ${week.days}/${week.days} ${week.days === 1 ? 'dia' : 'dias'}`;
+  } else if (week.daysUntilStart > 0 && week.daysUntilStart <= 45) {
+    progressText = week.daysUntilStart === 1
+      ? `Começa amanhã (${week.startLabel})`
+      : `Começa em ${week.daysUntilStart} dias (${week.startLabel})`;
+  } else {
+    progressText = `0/${week.days} ${week.days === 1 ? 'dia' : 'dias'} · planejamento`;
+  }
+
+  const daysStrip = week.dayItems.map((d) => `
+    <span class="week-card__day week-card__day--${d.state}" title="${escapeAttr(`${d.weekdayFull}, ${d.dateLabel}`)}">
+      <small>${d.weekdayShort.slice(0, 1)}</small>
+      <b>${d.dayNum}</b>
+    </span>`).join('');
+
+  return `
+    <article class="week-card week-card--${week.status}" data-week-index="${week.index}">
+      <div class="week-card__head">
+        <span class="week-card__label">Semana ${week.index}</span>
+        <span class="week-card__badge week-card__badge--${week.status}">
+          <i class="bi ${statusIcon}" aria-hidden="true"></i> ${statusLabel}
+        </span>
+      </div>
+      <div class="week-card__value-row">
+        <strong class="week-card__value">${formatCurrency(week.amount)}</strong>
+        <span class="week-card__daily">${formatCurrency(week.dailyRate)}/dia</span>
+      </div>
+      <div class="week-card__range">
+        <i class="bi bi-calendar-range" aria-hidden="true"></i>
+        <span>${escapeHtml(week.rangeLabel)}</span>
+        <span class="week-card__days-count">· ${week.days} ${week.days === 1 ? 'dia' : 'dias'}</span>
+      </div>
+      <div class="week-card__progress" role="progressbar" aria-valuenow="${week.progressPercent}" aria-valuemin="0" aria-valuemax="100" aria-label="Progresso da Semana ${week.index}">
+        <div class="week-card__progress-fill" style="width: ${week.progressPercent}%;"></div>
+      </div>
+      <div class="week-card__progress-meta">
+        <span>${escapeHtml(progressText)}</span>
+        <strong>${week.progressPercent}%</strong>
+      </div>
+      <div class="week-card__days" aria-label="Dias da Semana ${week.index}">
+        ${daysStrip}
+      </div>
+    </article>`;
+};
+
+const renderWeeklyBudget = (entries, overrideDistribute = undefined) => {
+  if (!dom.weeklyBudgetCard || !dom.weeklyBudgetGrid) return;
+
+  const monthKey = getMonthKey(currentDate);
+  const config = getWeeklyBudgetConfig();
+  const customDistribuir = overrideDistribute !== undefined
+    ? overrideDistribute
+    : getCustomWeeklyDistribute(monthKey);
+
+  const plan = calculateWeeklyBudget(entries, currentDate, {
+    closingDay: config.fechamento,
+    mode: config.modo,
+    customDistribuir
+  });
+
+  dom.weeklyBudgetCard.classList.toggle('weekly-budget--negative', plan.margemDisponivel < 0);
+
+  if (dom.weeklyClosingDayLabel) {
+    dom.weeklyClosingDayLabel.textContent = String(plan.closingDay);
+  }
+  if (dom.weeklyClosingDayInput && document.activeElement !== dom.weeklyClosingDayInput) {
+    dom.weeklyClosingDayInput.value = String(plan.closingDay);
+  }
+  if (dom.weeklyAvailableMargin) {
+    dom.weeklyAvailableMargin.textContent = formatCurrency(plan.margemDisponivel);
+    dom.weeklyAvailableMargin.className = `weekly-budget__margin ${plan.margemDisponivel >= 0 ? 'is-positive' : 'is-negative'}`;
+  }
+  if (dom.weeklyMarginBreakdown) {
+    dom.weeklyMarginBreakdown.textContent = `Entradas ${formatCurrency(plan.entradas)} − Gastos ${formatCurrency(plan.gastos)}`;
+  }
+  if (dom.weeklyDistributeInput && document.activeElement !== dom.weeklyDistributeInput) {
+    dom.weeklyDistributeInput.value = formatValuePlain(plan.valorDistribuir);
+  }
+  if (dom.btnWeeklyResetDistribute) {
+    dom.btnWeeklyResetDistribute.hidden = !plan.hasCustomDistribuir;
+  }
+  if (dom.weeklyMonthRemainder) {
+    dom.weeklyMonthRemainder.textContent = formatCurrency(plan.sobraNoMes);
+    dom.weeklyMonthRemainder.className = `weekly-budget__remainder-val ${plan.sobraNoMes >= 0 ? 'is-positive' : 'is-negative'}`;
+  }
+
+  document.querySelectorAll('[data-weekly-mode]').forEach((btn) => {
+    const active = btn.dataset.weeklyMode === plan.mode;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+
+  if (dom.weeklyCycleTitle) {
+    const nSemanas = plan.weeks.length;
+    const rotuloModo = plan.cycleStatus === 'em_andamento'
+      ? `Ciclo ${plan.cycleRangeLabel}`
+      : plan.cycleStatus === 'antes'
+        ? `Ciclo ${plan.cycleRangeLabel} (planejamento)`
+        : `Ciclo ${plan.cycleRangeLabel} (encerrado)`;
+    dom.weeklyCycleTitle.textContent = `Por semana · ${nSemanas} ${nSemanas === 1 ? 'semana' : 'semanas'} · ${rotuloModo}`;
+  }
+
+  if (dom.weeklyCycleStatus) {
+    if (plan.cycleStatus === 'em_andamento') {
+      const faltaTxt = plan.cycleRemainingDays === 0
+        ? 'fecha hoje!'
+        : plan.cycleRemainingDays === 1
+          ? 'falta 1 dia até o fechamento'
+          : `faltam ${plan.cycleRemainingDays} dias até o fechamento`;
+      dom.weeklyCycleStatus.textContent = `Hoje: ${plan.todayWeekdayShort}, ${plan.todayLabel} · Dia ${plan.cycleElapsedDays} de ${plan.totalDays} (${faltaTxt})`;
+    } else if (plan.cycleStatus === 'antes') {
+      dom.weeklyCycleStatus.textContent = plan.daysUntilCycleStart === 1
+        ? `Ciclo começa amanhã (${plan.startLabel}) · ${plan.totalDays} dias`
+        : `Ciclo começa em ${plan.daysUntilCycleStart} dias (${plan.startLabel}) · ${plan.totalDays} dias`;
+    } else {
+      dom.weeklyCycleStatus.textContent = `Ciclo finalizado em ${plan.endLabel} · ${plan.totalDays} dias`;
+    }
+  }
+
+  if (dom.weeklyCycleFill) {
+    dom.weeklyCycleFill.style.width = `${plan.cycleProgressPercent}%`;
+  }
+
+  dom.weeklyBudgetGrid.innerHTML = plan.weeks.map(renderWeekCard).join('');
+};
+
 const updateSummary = (entries) => {
   const summary = calculateSummary(entries);
   const { income: incomeList, expense: expenseList, investment: investmentList } = splitEntries(entries);
@@ -507,6 +657,8 @@ const updateSummary = (entries) => {
   dom.incomeSubtotal.textContent = formatCurrency(summary.income);
   dom.expenseSubtotal.textContent = formatCurrency(summary.expense);
   dom.investmentSubtotal.textContent = formatCurrency(investimentoTotal);
+
+  renderWeeklyBudget(entries);
 };
 
 const render = () => {

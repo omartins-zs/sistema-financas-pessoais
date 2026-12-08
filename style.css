@@ -3041,3 +3041,464 @@ body.is-dragging-card-item .card-item:not(.card-item--empty):hover {
   color: var(--app-investment);
   margin-right: 0.25rem;
 }
+
+/* ============================================
+   Orçamento Semanal · Ciclo do Cartão
+   ============================================ */
+
+.weekly-budget {
+  position: relative;
+  overflow: hidden;
+  border-top: 3px solid var(--app-income) !important;
+}
+
+.weekly-budget--negative {
+  border-top-color: var(--app-expense) !important;
+}
+
+.weekly-budget__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px dashed color-mix(in srgb, var(--app-border) 80%, transparent);
+}
+
+.weekly-budget__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--app-text-muted);
+}
+
+.weekly-budget__eyebrow i {
+  color: var(--app-income);
+  font-size: 0.9rem;
+}
+
+.weekly-budget--negative .weekly-budget__eyebrow i {
+  color: var(--app-expense);
+}
+
+.weekly-budget__subtitle {
+  margin-top: 0.25rem;
+  font-size: 0.8rem;
+  color: var(--app-text-faint);
+}
+
+.weekly-budget__margin-wrap {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.weekly-budget__margin {
+  display: block;
+  font-size: clamp(1.35rem, 2.5vw, 1.85rem);
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-income);
+}
+
+.weekly-budget__margin.is-negative {
+  color: var(--app-expense);
+}
+
+.weekly-budget__margin-meta {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.72rem;
+  color: var(--app-text-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.weekly-budget__controls {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 1rem 0;
+}
+
+.weekly-budget__inputs {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.85rem 1.15rem;
+}
+
+.weekly-budget__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.weekly-budget__field--compact {
+  width: 7.4rem;
+}
+
+.weekly-budget__field-label {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--app-text-muted);
+}
+
+.weekly-budget__input-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.weekly-budget__money-group {
+  width: 10.5rem;
+}
+
+.weekly-budget__money-group .form-control,
+.weekly-budget__field--compact .form-control {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.weekly-budget__reset-btn {
+  white-space: nowrap;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.weekly-budget__mode {
+  display: inline-flex;
+  padding: 0.18rem;
+  border-radius: 9px;
+  border: 1px solid var(--app-input-border);
+  background: var(--app-surface-2);
+  gap: 0.18rem;
+}
+
+.weekly-budget__mode-btn {
+  border: none;
+  background: transparent;
+  color: var(--app-text-muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+  padding: 0.25rem 0.65rem;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.weekly-budget__mode-btn:hover {
+  color: var(--app-text);
+}
+
+.weekly-budget__mode-btn.is-active {
+  background: var(--app-primary);
+  color: #ffffff;
+}
+
+.weekly-budget__remainder {
+  text-align: right;
+  margin-left: auto;
+}
+
+.weekly-budget__remainder-val {
+  display: block;
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-income);
+}
+
+.weekly-budget__remainder-val.is-negative {
+  color: var(--app-expense);
+}
+
+.weekly-budget__cycle {
+  margin-bottom: 0.9rem;
+}
+
+.weekly-budget__cycle-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.85rem;
+  margin-bottom: 0.45rem;
+}
+
+.weekly-budget__cycle-title {
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--app-text-muted);
+}
+
+.weekly-budget__cycle-status {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--app-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.weekly-budget__cycle-bar {
+  height: 5px;
+  width: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-border) 65%, transparent);
+  overflow: hidden;
+}
+
+.weekly-budget__cycle-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--app-income), var(--app-primary));
+  transition: width 0.35s ease;
+}
+
+.weekly-budget__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 0.7rem;
+}
+
+.week-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.85rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid var(--app-border);
+  background: color-mix(in srgb, var(--app-surface-2) 65%, var(--app-surface));
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.week-card--atual {
+  border-color: var(--app-income);
+  background: color-mix(in srgb, var(--app-income) 8%, var(--app-surface));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--app-income) 30%, transparent),
+              0 8px 20px -12px color-mix(in srgb, var(--app-income) 55%, transparent);
+}
+
+.week-card--concluida {
+  opacity: 0.82;
+}
+
+.week-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.week-card__label {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--app-text-muted);
+}
+
+.week-card--atual .week-card__label {
+  color: var(--app-income);
+}
+
+.week-card__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 0.14rem 0.48rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.week-card__badge--atual {
+  background: color-mix(in srgb, var(--app-income) 18%, transparent);
+  color: var(--app-income);
+}
+
+.week-card__badge--concluida {
+  background: color-mix(in srgb, var(--app-text-faint) 18%, transparent);
+  color: var(--app-text-muted);
+}
+
+.week-card__badge--futura {
+  background: color-mix(in srgb, var(--app-primary) 13%, transparent);
+  color: var(--app-primary);
+}
+
+.week-card__value-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.week-card__value {
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--app-text);
+}
+
+.week-card__daily {
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--app-text-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.week-card__range {
+  display: flex;
+  align-items: center;
+  gap: 0.32rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--app-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.week-card__range i {
+  font-size: 0.74rem;
+  color: var(--app-text-faint);
+}
+
+.week-card__days-count {
+  color: var(--app-text-faint);
+  font-weight: 500;
+}
+
+.week-card__progress {
+  height: 6px;
+  width: 100%;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--app-border) 75%, transparent);
+  overflow: hidden;
+  margin-top: 0.15rem;
+}
+
+.week-card__progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--app-text-faint);
+  transition: width 0.35s ease;
+}
+
+.week-card--atual .week-card__progress-fill {
+  background: linear-gradient(90deg, var(--app-income), color-mix(in srgb, var(--app-income) 70%, var(--app-primary)));
+}
+
+.week-card--concluida .week-card__progress-fill {
+  background: color-mix(in srgb, var(--app-income) 65%, var(--app-text-faint));
+}
+
+.week-card__progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  font-size: 0.7rem;
+  color: var(--app-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.week-card--atual .week-card__progress-meta strong {
+  color: var(--app-income);
+}
+
+.week-card__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.18rem;
+  margin-top: 0.15rem;
+}
+
+.week-card__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.22rem 0.1rem;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--app-border) 35%, transparent);
+  color: var(--app-text-faint);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.week-card__day small {
+  font-size: 0.56rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.week-card__day b {
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.week-card__day--passado {
+  background: color-mix(in srgb, var(--app-income) 13%, transparent);
+  color: var(--app-text-muted);
+}
+
+.week-card__day--hoje {
+  background: var(--app-income);
+  color: #06281e;
+  border-color: var(--app-income);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--app-income) 45%, transparent);
+}
+
+[data-theme="light"] .week-card__day--hoje {
+  color: #ffffff;
+}
+
+@media (max-width: 767.98px) {
+  .weekly-budget__top {
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .weekly-budget__margin-wrap {
+    text-align: left;
+  }
+
+  .weekly-budget__controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .weekly-budget__inputs {
+    width: 100%;
+  }
+
+  .weekly-budget__money-group {
+    width: 100%;
+    max-width: 12rem;
+  }
+
+  .weekly-budget__remainder {
+    margin-left: 0;
+    text-align: left;
+    padding-top: 0.5rem;
+    border-top: 1px dashed color-mix(in srgb, var(--app-border) 70%, transparent);
+  }
+
+  .weekly-budget__grid {
+    grid-template-columns: 1fr;
+  }
+}

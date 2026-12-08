@@ -253,7 +253,20 @@ const dom = {
   barbaraIncome: $('#barbaraIncome'),
   barbaraExpense: $('#barbaraExpense'),
   barbaraSurplus: $('#barbaraSurplus'),
-  barbaraPercent: $('#barbaraPercent')
+  barbaraPercent: $('#barbaraPercent'),
+  weeklyBudgetCard: $('#weeklyBudgetCard'),
+  weeklyClosingDayLabel: $('#weeklyClosingDayLabel'),
+  weeklyBudgetSubtitle: $('#weeklyBudgetSubtitle'),
+  weeklyAvailableMargin: $('#weeklyAvailableMargin'),
+  weeklyMarginBreakdown: $('#weeklyMarginBreakdown'),
+  weeklyDistributeInput: $('#weeklyDistributeInput'),
+  btnWeeklyResetDistribute: $('#btnWeeklyResetDistribute'),
+  weeklyClosingDayInput: $('#weeklyClosingDayInput'),
+  weeklyMonthRemainder: $('#weeklyMonthRemainder'),
+  weeklyCycleTitle: $('#weeklyCycleTitle'),
+  weeklyCycleStatus: $('#weeklyCycleStatus'),
+  weeklyCycleFill: $('#weeklyCycleFill'),
+  weeklyBudgetGrid: $('#weeklyBudgetGrid')
 };
 
 // ============================================
