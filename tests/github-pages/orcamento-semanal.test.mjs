@@ -343,11 +343,17 @@ test('tela: card de orçamento semanal possui controles, grade semanal e regra e
   const css = await read('style.css');
 
   assert.match(html, /id="weeklyBudgetSection"/);
+  assert.match(html, /data-bs-toggle="collapse"[\s\S]*data-bs-target="#weeklyBudgetCollapse"[\s\S]*aria-expanded="false"/);
+  assert.match(html, /<div class="collapse" id="weeklyBudgetCollapse">/);
+  assert.match(html, /<!--[\s\S]*<section[^>]*id="weeklyBudgetSection"[\s\S]*<\/section>[\s\S]*-->/, 'seção fica comentada enquanto desativada');
+  assert.ok(html.indexOf('id="formAdd"') < html.indexOf('id="weeklyBudgetSection"'), 'Novo lançamento vem antes do Orçamento Semanal');
   assert.match(html, /id="weeklyDistributeInput"/);
   assert.match(html, /id="weeklyClosingDayInput"[^>]*value="3"/);
   assert.match(html, /id="weeklyBudgetGrid"/);
   assert.match(html, /inclui pagos, reservados e não pagos/i);
   assert.match(css, /\.weekly-budget\s*\{/);
+  assert.match(css, /\.weekly-budget__toggle\s*\{/);
+  assert.match(css, /\.weekly-budget__chevron\s*\{/);
   assert.match(css, /\.week-card--atual\s*\{/);
   assert.match(css, /\.week-card__progress\s*\{/);
 });
@@ -442,4 +448,9 @@ test('renderWeeklyBudget desenha margem, datas do ciclo, barra de progresso e di
   assert.match(dom.weeklyMonthRemainder.textContent, /1\.000,00/);
   assert.equal(dom.btnWeeklyResetDistribute.hidden, false);
   assert.match(dom.weeklyBudgetGrid.innerHTML, /600,00/);
+
+  // Com o bloco comentado no HTML (elementos ausentes no DOM), renderWeeklyBudget retorna sem erro
+  dom.weeklyBudgetCard = null;
+  dom.weeklyBudgetGrid = null;
+  assert.doesNotThrow(() => context.__renderWeeklyBudget(entries));
 });
