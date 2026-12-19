@@ -208,6 +208,8 @@ const dom = {
   inputValue: $('#inputValue'),
   inputStatus: $('#inputStatus'),
   inputDueDay: $('#inputDueDay'),
+  inputPayPeriod: $('#inputPayPeriod'),
+  inputPayPeriodWrap: $('#inputPayPeriodWrap'),
   inputObservation: $('#inputObservation'),
   inputPerson: $('#inputPerson'),
   editId: $('#editId'),
@@ -217,6 +219,8 @@ const dom = {
   editValue: $('#editValue'),
   editStatus: $('#editStatus'),
   editDueDay: $('#editDueDay'),
+  editPayPeriod: $('#editPayPeriod'),
+  editPayPeriodWrap: $('#editPayPeriodWrap'),
   editObservation: $('#editObservation'),
   editPerson: $('#editPerson'),
   incomeCount: $('#incomeCount'),
@@ -452,8 +456,23 @@ const migrateLegacyCardItems = (entry) => {
   };
 };
 
+// Separação das despesas entre pagamento do Dia 5 e do Dia 20
+const PAY_PERIOD_LABELS = {
+  dia5: 'Dia 5',
+  dia20: 'Dia 20',
+  '': 'Sem período'
+};
+
+const normalizePayPeriod = (value) => {
+  const v = String(value ?? '').trim().toLowerCase();
+  return v === 'dia5' || v === 'dia20' ? v : '';
+};
+
 const normalizeEntry = (entry) => {
   const normalized = { ...entry };
+  const period = normalized.type === 'despesa' ? normalizePayPeriod(normalized.pay_period) : '';
+  if (period) normalized.pay_period = period;
+  else delete normalized.pay_period;
   if (!Array.isArray(normalized.card_items)) normalized.card_items = [];
   normalized.card_items = normalized.card_items.map((item) => ({
     ...item,

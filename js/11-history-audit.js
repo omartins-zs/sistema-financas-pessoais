@@ -74,6 +74,11 @@ const detalheAlteracaoLancamento = (antes, depois) => {
   if ((antes?.person || '') !== (depois?.person || '')) {
     mudancas.push(`tag ${PERSON_LABELS[antes?.person] || '—'} → ${PERSON_LABELS[depois?.person] || '—'}`);
   }
+  if ((antes?.pay_period || '') !== (depois?.pay_period || '')) {
+    const labelA = (typeof PAY_PERIOD_LABELS !== 'undefined' && PAY_PERIOD_LABELS[antes?.pay_period || '']) || 'Sem período';
+    const labelD = (typeof PAY_PERIOD_LABELS !== 'undefined' && PAY_PERIOD_LABELS[depois?.pay_period || '']) || 'Sem período';
+    mudancas.push(`período ${labelA} → ${labelD}`);
+  }
   const terceirosA = sumCardTerceiros(antes);
   const terceirosD = sumCardTerceiros(depois);
   if (Math.abs(terceirosA - terceirosD) >= 0.005) {

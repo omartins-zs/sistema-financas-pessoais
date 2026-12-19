@@ -21,6 +21,28 @@ const createStatusPicker = (entry) => {
   return `<div class="status-picker status-picker--${entry.status}" role="group" aria-label="Status de ${escapeHtml(entry.description)}">${buttons}</div>`;
 };
 
+const createPayPeriodPicker = (entry) => {
+  const current = normalizePayPeriod(entry.pay_period);
+  const options = [
+    { val: 'dia5', label: 'Dia 5' },
+    { val: 'dia20', label: 'Dia 20' }
+  ];
+  const buttons = options.map(({ val, label }) => {
+    const active = current === val;
+    const title = active ? `No ${label} — clique para tirar do período` : `Mover para ${label}`;
+    return `<button type="button"
+      class="pay-period-picker__btn pay-period-picker__btn--${val}${active ? ' is-active' : ''}"
+      data-action="set-pay-period"
+      data-id="${entry.id}"
+      data-period="${val}"
+      aria-pressed="${active}"
+      title="${escapeAttr(title)}"
+      aria-label="${escapeAttr(`${label} — ${entry.description}`)}">${label}</button>`;
+  }).join('');
+
+  return `<div class="pay-period-picker${current ? ` pay-period-picker--${current}` : ''}" role="group" aria-label="Período de pagamento de ${escapeAttr(entry.description)}">${buttons}</div>`;
+};
+
 const createActionButtons = (id, prefix = '') => `
   <div class="row-actions">
     ${prefix}
@@ -287,6 +309,7 @@ const renderCreditCardRows = (entry, valueClass) => {
   const expanded = expandedCardEntries.has(entry.id);
   const items = entry.card_items ?? [];
   const recurringItems = items.filter((item) => item.recurring);
+  const isExpense = entry.type === 'despesa';
 
   return `
     <tr class="entry-row entry-row--card" data-id="${entry.id}">
@@ -303,12 +326,13 @@ const renderCreditCardRows = (entry, valueClass) => {
       <td><span class="category-tag category-tag--card">${escapeHtml(entry.category)}</span></td>
       <td class="${valueClass}">${cardValorComTerceiros(entry)}</td>
       <td>${createStatusPicker(entry)}</td>
+      ${isExpense ? `<td>${createPayPeriodPicker(entry)}</td>` : ''}
       <td>${renderDueDay(entry.due_day)}</td>
       <td class="cell-obs" title="${escapeHtml(entry.observation ?? '')}">${escapeHtml(entry.observation || '—')}</td>
       <td class="text-end">${createActionButtons(entry.id)}</td>
     </tr>
     <tr class="card-details-row ${expanded ? '' : 'd-none'}" data-parent-id="${entry.id}">
-      <td colspan="8" class="card-details-cell">${renderCardItemsPanel(entry, items, 'tabela')}</td>
+      <td colspan="${isExpense ? 9 : 8}" class="card-details-cell">${renderCardItemsPanel(entry, items, 'tabela')}</td>
     </tr>`;
 };
 
@@ -351,6 +375,7 @@ const renderEntryRow = (entry, valueClass) => {
   }
 
   const eligivelRec = isRecurringEligible(entry);
+  const isExpense = entry.type === 'despesa';
   return `
   <tr data-id="${entry.id}"${entry.recurring === true ? ' class="entry-row--recurring"' : ''}>
     <td class="cell-description">${escapeHtml(entry.description)}${recurringTag(entry)}${investLinkTag(entry)}</td>
@@ -358,6 +383,7 @@ const renderEntryRow = (entry, valueClass) => {
     <td><span class="category-tag">${escapeHtml(entry.category)}</span></td>
     <td class="${valueClass}${entry.type === 'resgate' ? ' value-resgate' : ''}">${formatEntryValue(entry)}</td>
     <td>${createStatusPicker(entry)}</td>
+    ${isExpense ? `<td>${createPayPeriodPicker(entry)}</td>` : ''}
     <td>${renderDueDay(entry.due_day)}</td>
     <td class="cell-obs" title="${escapeHtml(entry.observation ?? '')}">${escapeHtml(entry.observation || '—')}</td>
     <td class="text-end">${createActionButtons(entry.id, eligivelRec ? renderEntryRecurringToggle(entry) : '')}</td>
@@ -411,6 +437,7 @@ const renderEntryCard = (entry, valueClass) => {
       </div>
       ${obs}
       <div class="card-details-mobile ${expanded ? '' : 'd-none'}">${renderCardItemsPanel(entry, items, 'mobile')}</div>
+      ${entry.type === 'despesa' ? `<div class="entry-card__period"><span class="entry-card__period-label"><i class="bi bi-calendar2-week" aria-hidden="true"></i> Período</span>${createPayPeriodPicker(entry)}</div>` : ''}
       <div class="entry-card__footer">
         ${createStatusPicker(entry)}
         ${createActionButtons(entry.id)}
@@ -430,6 +457,7 @@ const renderEntryCard = (entry, valueClass) => {
         <span class="category-tag">${escapeHtml(entry.category)}</span>${due}
       </div>
       ${obs}
+      ${entry.type === 'despesa' ? `<div class="entry-card__period"><span class="entry-card__period-label"><i class="bi bi-calendar2-week" aria-hidden="true"></i> Período</span>${createPayPeriodPicker(entry)}</div>` : ''}
       <div class="entry-card__footer">
         ${createStatusPicker(entry)}
         ${createActionButtons(entry.id, eligivelRec ? renderEntryRecurringToggle(entry) : '')}
@@ -450,6 +478,61 @@ const renderSection = ({ entries, bodyEl, cardsEl, tableWrapper, emptyEl, valueC
     bodyEl.innerHTML = '';
     cardsEl.innerHTML = '';
   }
+};
+
+// Despesas separadas em subseções: Dia 5, Dia 20 e Sem período (esta última só aparece quando tem itens)
+const renderExpenseSection = ({ entries, bodyEl, cardsEl, tableWrapper, emptyEl, valueClass }) => {
+  const hasItems = entries.length > 0;
+
+  emptyEl.hidden = hasItems;
+  tableWrapper.hidden = !hasItems;
+
+  if (!hasItems) {
+    bodyEl.innerHTML = '';
+    cardsEl.innerHTML = '';
+    return;
+  }
+
+  const groups = groupExpensesByPayPeriod(entries)
+    .filter((group) => group.key !== '' || group.entries.length > 0);
+
+  const renderGroupBar = (group, mobile = false) => `
+    <div class="expense-group-bar${mobile ? ' expense-group-bar--mobile' : ''}">
+      <div class="expense-group-bar__left">
+        <span class="expense-group-bar__icon"><i class="bi bi-${group.icon}" aria-hidden="true"></i></span>
+        <strong class="expense-group-bar__title">${escapeHtml(group.label)}</strong>
+        <span class="expense-group-bar__count">${group.entries.length}</span>
+        ${mobile ? '' : `<span class="expense-group-bar__hint">${escapeHtml(group.hint)}</span>`}
+      </div>
+      <div class="expense-group-bar__right">
+        ${group.entries.length ? `<span class="expense-group-bar__paid" title="Total já pago neste grupo">Pago ${formatCurrency(group.paid)}</span>` : ''}
+        <strong class="expense-group-bar__subtotal">${formatCurrency(group.subtotal)}</strong>
+      </div>
+    </div>`;
+
+  bodyEl.innerHTML = groups.map((group) => {
+    const mod = group.key || 'none';
+    const headerRow = `
+      <tr class="expense-group-row expense-group-row--${mod}" data-pay-period="${group.key}">
+        <td colspan="9">${renderGroupBar(group, false)}</td>
+      </tr>`;
+    const bodyRows = group.entries.length
+      ? group.entries.map((e) => renderEntryRow(e, valueClass)).join('')
+      : `<tr class="expense-group-empty-row"><td colspan="9">Nenhuma despesa no <strong>${escapeHtml(group.label)}</strong> — clique em <strong>Dia 5</strong> ou <strong>Dia 20</strong> nos gastos para organizar.</td></tr>`;
+    return headerRow + bodyRows;
+  }).join('');
+
+  cardsEl.innerHTML = groups.map((group) => {
+    const mod = group.key || 'none';
+    const cardsHtml = group.entries.length
+      ? `<div class="expense-group-mobile__cards">${group.entries.map((e) => renderEntryCard(e, valueClass)).join('')}</div>`
+      : `<p class="expense-group-mobile__empty">Nenhuma despesa no ${escapeHtml(group.label)}</p>`;
+    return `
+      <div class="expense-group-mobile expense-group-mobile--${mod}" data-pay-period="${group.key}">
+        ${renderGroupBar(group, true)}
+        ${cardsHtml}
+      </div>`;
+  }).join('');
 };
 
 const renderWeekCard = (week) => {
@@ -681,7 +764,7 @@ const render = () => {
     valueClass: 'value-income'
   });
 
-  renderSection({
+  renderExpenseSection({
     entries: expense,
     bodyEl: dom.expenseBody,
     cardsEl: dom.expenseCards,

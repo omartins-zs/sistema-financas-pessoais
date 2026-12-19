@@ -3564,3 +3564,242 @@ body.is-dragging-card-item .card-item:not(.card-item--empty):hover {
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================
+   Subseções de Despesas (Dia 5 · Dia 20)
+   ============================================ */
+
+.pay-period-picker {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  white-space: nowrap;
+}
+
+.pay-period-picker__btn {
+  border: none;
+  background: transparent;
+  color: var(--app-text-faint);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.24rem 0.5rem;
+  border-radius: 8px;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.pay-period-picker__btn:hover {
+  color: var(--app-text);
+  background: color-mix(in srgb, var(--app-border) 50%, transparent);
+}
+
+.pay-period-picker__btn--dia5.is-active {
+  background: color-mix(in srgb, var(--app-primary) 20%, var(--app-surface-2));
+  color: var(--app-primary);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-primary) 45%, transparent);
+}
+
+.pay-period-picker__btn--dia20.is-active {
+  background: color-mix(in srgb, var(--app-investment) 20%, var(--app-surface-2));
+  color: var(--app-investment);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--app-investment) 45%, transparent);
+}
+
+/* Cabeçalho de grupo na tabela de despesas */
+.entries-table tbody tr.expense-group-row,
+.entries-table tbody tr.expense-group-empty-row {
+  transition: none;
+}
+
+.entries-table tbody tr.expense-group-row:hover,
+.entries-table tbody tr.expense-group-empty-row:hover {
+  transform: none;
+}
+
+.entries-panel--expense .entries-table tbody tr.expense-group-row td,
+.entries-panel--expense .entries-table tbody tr.expense-group-row:hover td {
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+}
+
+.entries-panel--expense .entries-table tbody tr.expense-group-row:not(:first-child) td {
+  padding-top: 0.85rem;
+}
+
+.entries-panel--expense .entries-table tbody tr.expense-group-empty-row td,
+.entries-panel--expense .entries-table tbody tr.expense-group-empty-row:hover td {
+  padding: 0.75rem 1rem;
+  background: color-mix(in srgb, var(--app-surface-2) 65%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--app-border) 85%, transparent);
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--app-text-faint);
+  text-align: center;
+}
+
+.expense-group-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding: 0.6rem 0.95rem;
+  border-radius: 12px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-left: 4px solid var(--app-text-muted);
+}
+
+.expense-group-row--dia5 .expense-group-bar,
+.expense-group-mobile--dia5 .expense-group-bar {
+  border-left-color: var(--app-primary);
+  background: color-mix(in srgb, var(--app-primary) 9%, var(--app-surface));
+  border-color: color-mix(in srgb, var(--app-primary) 28%, var(--app-border));
+  border-left-width: 4px;
+  border-left-color: var(--app-primary);
+}
+
+.expense-group-row--dia20 .expense-group-bar,
+.expense-group-mobile--dia20 .expense-group-bar {
+  border-left-color: var(--app-investment);
+  background: color-mix(in srgb, var(--app-investment) 9%, var(--app-surface));
+  border-color: color-mix(in srgb, var(--app-investment) 28%, var(--app-border));
+  border-left-width: 4px;
+  border-left-color: var(--app-investment);
+}
+
+.expense-group-bar__left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.expense-group-bar__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--app-border) 55%, transparent);
+  color: var(--app-text-muted);
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.expense-group-row--dia5 .expense-group-bar__icon,
+.expense-group-mobile--dia5 .expense-group-bar__icon {
+  background: color-mix(in srgb, var(--app-primary) 18%, transparent);
+  color: var(--app-primary);
+}
+
+.expense-group-row--dia20 .expense-group-bar__icon,
+.expense-group-mobile--dia20 .expense-group-bar__icon {
+  background: color-mix(in srgb, var(--app-investment) 18%, transparent);
+  color: var(--app-investment);
+}
+
+.expense-group-bar__title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--app-text);
+}
+
+.expense-group-bar__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.42rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--app-border) 60%, transparent);
+  color: var(--app-text-muted);
+}
+
+.expense-group-bar__hint {
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: var(--app-text-faint);
+}
+
+.expense-group-bar__right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+
+.expense-group-bar__paid {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--app-income);
+  font-variant-numeric: tabular-nums;
+}
+
+.expense-group-bar__subtotal {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--app-expense);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mobile: subseções e seletor no card */
+.expense-group-mobile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.expense-group-mobile + .expense-group-mobile {
+  margin-top: 1.1rem;
+}
+
+.expense-group-mobile__cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.expense-group-mobile__empty {
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  border: 1px dashed color-mix(in srgb, var(--app-border) 80%, transparent);
+  font-size: 0.78rem;
+  color: var(--app-text-faint);
+  text-align: center;
+}
+
+.entry-card__period {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.45rem;
+  margin-top: 0.45rem;
+  border-top: 1px dashed color-mix(in srgb, var(--app-border) 65%, transparent);
+}
+
+.entry-card__period-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--app-text-muted);
+}

@@ -89,6 +89,11 @@ const handleListClick = (e) => {
     return;
   }
 
+  if (action === 'set-pay-period') {
+    changePayPeriod(id, btn.dataset.period);
+    return;
+  }
+
   if (action === 'toggle-entry-recurring') {
     toggleEntryRecurring(id);
     return;
@@ -314,6 +319,7 @@ const onTypeChange = () => {
     dom.inputDueDay.value = '';
   }
   toggleInvestimentoField(dom.inputType, dom.inputCategory, dom.inputInvestimento, document.getElementById('btnManageCategories'), true);
+  togglePayPeriodField(dom.inputType, dom.inputPayPeriodWrap, dom.inputPayPeriod);
   toggleValorObrigatorio(dom.inputCategory, dom.inputValue);
 };
 
@@ -322,5 +328,6 @@ const onEditTypeChange = () => {
     dom.editCategory.value = catPapel('investimentos');
   }
   toggleInvestimentoField(dom.editType, dom.editCategory, dom.editInvestimento, null, true);
+  togglePayPeriodField(dom.editType, dom.editPayPeriodWrap, dom.editPayPeriod);
   toggleValorObrigatorio(dom.editCategory, dom.editValue);
 };

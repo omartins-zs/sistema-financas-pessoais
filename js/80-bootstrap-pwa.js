@@ -13,6 +13,7 @@ const startApp = async () => {
     populateCategories();
     populateInvestimentoSelects();
     toggleInvestimentoField(dom.inputType, dom.inputCategory, dom.inputInvestimento, document.getElementById('btnManageCategories'));
+    togglePayPeriodField(dom.inputType, dom.inputPayPeriodWrap, dom.inputPayPeriod);
     render();
   }
 
@@ -23,6 +24,7 @@ const startApp = async () => {
   populateCategories();
   populateInvestimentoSelects();
   toggleInvestimentoField(dom.inputType, dom.inputCategory, dom.inputInvestimento, document.getElementById('btnManageCategories'));
+  togglePayPeriodField(dom.inputType, dom.inputPayPeriodWrap, dom.inputPayPeriod);
   render();
 };
 

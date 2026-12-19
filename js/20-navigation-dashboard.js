@@ -31,7 +31,9 @@ const resetAddForm = () => {
   dom.inputStatus.value = 'nao_pago';
   dom.inputPerson.value = '';
   maskAdd.typedValue = 0;
+  if (dom.inputPayPeriod) dom.inputPayPeriod.value = '';
   toggleInvestimentoField(dom.inputType, dom.inputCategory, dom.inputInvestimento, document.getElementById('btnManageCategories'));
+  if (typeof togglePayPeriodField === 'function') togglePayPeriodField(dom.inputType, dom.inputPayPeriodWrap, dom.inputPayPeriod);
   toggleValorObrigatorio(dom.inputCategory, dom.inputValue);
   dom.inputDescription.focus();
 };
@@ -566,6 +568,24 @@ const splitEntries = (entries) => ({
     .filter((e) => e.type === 'investimento' || e.type === 'resgate')
     .sort(sortByPersonThenDescription)
 });
+
+// Agrupa as despesas nas subseções Dia 5, Dia 20 e Sem período (com subtotais contabilizando cartão sem terceiros)
+const groupExpensesByPayPeriod = (expenses = []) => {
+  const defs = [
+    { key: 'dia5', label: 'Dia 5', icon: 'calendar-check', hint: 'Gastos pagos no dia 5' },
+    { key: 'dia20', label: 'Dia 20', icon: 'calendar2-check', hint: 'Gastos pagos no dia 20' },
+    { key: '', label: 'Sem período', icon: 'inbox', hint: 'Toque em Dia 5 ou Dia 20 para organizar' }
+  ];
+  const valorDe = (entry) => (typeof valorContabil === 'function' ? valorContabil(entry) : (Number(entry?.value) || 0));
+  const arredonda = (v) => Math.round((Number(v) || 0) * 100) / 100;
+
+  return defs.map((def) => {
+    const items = expenses.filter((e) => (typeof normalizePayPeriod === 'function' ? normalizePayPeriod(e?.pay_period) : (e?.pay_period || '')) === def.key);
+    const subtotal = arredonda(items.reduce((acc, e) => acc + valorDe(e), 0));
+    const paid = arredonda(items.filter((e) => e.status === 'pago').reduce((acc, e) => acc + valorDe(e), 0));
+    return { ...def, entries: items, subtotal, paid };
+  });
+};
 
 const getExpensesByCategory = (entries) =>
   entries

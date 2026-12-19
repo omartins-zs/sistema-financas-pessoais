@@ -92,6 +92,13 @@ const toggleInvestimentoField = (typeSel, categorySel, investSel, manageBtn, aut
   }
 };
 
+const togglePayPeriodField = (typeSel, wrapEl, selectEl) => {
+  if (!typeSel || !wrapEl) return;
+  const mostrar = typeSel.value === 'despesa';
+  wrapEl.hidden = !mostrar;
+  if (!mostrar && selectEl) selectEl.value = '';
+};
+
 // Valor obrigatório, menos no cartão de crédito: o total da fatura vem dos itens
 // (digitados ou importados), então dá para cadastrar o cartão com R$ 0,00.
 const toggleValorObrigatorio = (categorySel, valueInput) => {
@@ -125,6 +132,8 @@ const buildEntryFromForm = (formData) => normalizeEntry({
   value: formData.value,
   status: formData.status,
   due_day: formData.due_day ? parseInt(formData.due_day, 10) : null,
+  ...(formData.type === 'despesa' && normalizePayPeriod(formData.pay_period)
+    ? { pay_period: normalizePayPeriod(formData.pay_period) } : {}),
   observation: formData.observation.trim(),
   recurring: formData.recurring === true,
   card_items: formData.card_items ?? [],
@@ -197,6 +206,7 @@ const handleAddEntry = (e) => {
     value: getMaskValue(maskAdd),
     status: dom.inputStatus.value,
     due_day: dom.inputDueDay.value || null,
+    pay_period: dom.inputPayPeriod?.value || '',
     observation: dom.inputObservation.value,
     investimento_id: dom.inputInvestimento?.value || ''
   });
@@ -219,10 +229,12 @@ const openEditModal = (id) => {
   dom.editType.value = entry.type;
   dom.editStatus.value = entry.status;
   dom.editDueDay.value = entry.due_day ?? '';
+  if (dom.editPayPeriod) dom.editPayPeriod.value = normalizePayPeriod(entry.pay_period);
   dom.editObservation.value = entry.observation ?? '';
   dom.editPerson.value = entry.person ?? '';
   setMaskValue(maskEdit, entry.value);
   toggleInvestimentoField(dom.editType, dom.editCategory, dom.editInvestimento, null);
+  togglePayPeriodField(dom.editType, dom.editPayPeriodWrap, dom.editPayPeriod);
   toggleValorObrigatorio(dom.editCategory, dom.editValue);
   if (dom.editInvestimento) dom.editInvestimento.value = entry.investimento_id || '';
 
@@ -247,6 +259,7 @@ const handleEditEntry = (e) => {
     value: getMaskValue(maskEdit),
     status: dom.editStatus.value,
     due_day: dom.editDueDay.value || null,
+    pay_period: dom.editPayPeriod?.value || '',
     observation: dom.editObservation.value,
     recurring: entries[index].recurring === true,
     card_items: entries[index].card_items ?? [],
@@ -328,6 +341,28 @@ const toggleEntryRecurring = (id) => {
   render();
 };
 
+// Move uma despesa entre Dia 5, Dia 20 ou Sem período (clicar no período já ativo limpa).
+// Clona para objetos novos sem mutar o array vivo antes do diff.
+const changePayPeriod = (id, targetPeriod) => {
+  const entries = getCurrentEntries();
+  const index = entries.findIndex((e) => e.id === id);
+  if (index === -1 || entries[index].type !== 'despesa') return;
+
+  const normalizedTarget = normalizePayPeriod(targetPeriod);
+  const currentPeriod = normalizePayPeriod(entries[index].pay_period);
+  const nextPeriod = currentPeriod === normalizedTarget ? '' : normalizedTarget;
+
+  const nextEntries = entries.map((e, i) => {
+    if (i !== index) return e;
+    const copy = { ...e };
+    if (nextPeriod) copy.pay_period = nextPeriod;
+    else delete copy.pay_period;
+    return copy;
+  });
+  setCurrentEntries(nextEntries);
+  render();
+};
+
 // ============================================
 // Ações do mês
 // ============================================
@@ -386,7 +421,7 @@ const copyPreviousMonth = async () => {
   }
 
   const now = Date.now();
-  const copied = newEntries.map(({ description, category, type, person, value, due_day, observation, recurring, card_items, investimento_id }) => normalizeEntry({
+  const copied = newEntries.map(({ description, category, type, person, value, due_day, pay_period, observation, recurring, card_items, investimento_id }) => normalizeEntry({
     id: generateId(),
     description,
     category,
@@ -395,6 +430,7 @@ const copyPreviousMonth = async () => {
     value,
     status: 'nao_pago',
     due_day: due_day ?? null,
+    ...(type === 'despesa' && normalizePayPeriod(pay_period) ? { pay_period: normalizePayPeriod(pay_period) } : {}),
     observation: observation ?? '',
     recurring: recurring === true,
     card_items: Array.isArray(card_items) ? card_items.map((item) => ({ ...item, id: generateId() })) : [],
