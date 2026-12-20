@@ -466,3 +466,136 @@ test('cache local vazio (fromCache sem exists) não finge nuvem vazia: tenta de 
   assert.ok(recebido, 'dados do servidor chegam após ignorar cache local vazio');
   assert.equal(recebido['2026-12'][0].id, 'aluguel-1');
 });
+
+
+test('quando o SDK do Firestore devolve exists=false falsamente, confirma via API REST e carrega os dados reais', async () => {
+  const localValues = new Map();
+  const remoteData = {
+    '2026-12': [{ id: 'salario-1', description: 'Salário', _updatedAt: 500 }],
+    __app: { carro: [{ id: 'carro-1', valorTotal: 1000, pagamentos: [{ id: 'p1', valor: 650 }], _updatedAt: 500 }] }
+  };
+  let enablePersistenceCalled = false;
+  let restUrlCalled = '';
+  const docRef = {
+    // Reproduz exatamente o bug visto no Chrome após limpar cookies: SDK responde exists=false, fromCache=false
+    get: async () => ({ exists: false, metadata: { fromCache: false }, data: () => undefined }),
+    onSnapshot: () => () => {},
+    collection: () => ({ doc: () => ({ set: async () => {} }) })
+  };
+  const db = {
+    settings: () => {},
+    enablePersistence: async () => { enablePersistenceCalled = true; },
+    collection: () => ({ doc: () => docRef })
+  };
+  const auth = {
+    currentUser: {
+      uid: 'uid-casal',
+      email: 'familia@example.test',
+      getIdToken: async () => 'token-valido'
+    },
+    setPersistence: async () => {},
+    onAuthStateChanged: (cb) => cb(auth.currentUser)
+  };
+  const firebase = { initializeApp: () => {}, auth: () => auth, firestore: () => db };
+  firebase.auth.Auth = { Persistence: { LOCAL: 'local' } };
+  firebase.firestore.FieldValue = { serverTimestamp: () => 'server-time' };
+  const toast = { classList: { add: () => {}, remove: () => {} }, setAttribute: () => {}, hidden: true };
+
+  const context = vm.createContext({
+    FIREBASE_ENABLED: true,
+    firebaseConfig: { projectId: 'financas-da-casa-c72c9' },
+    firebase,
+    fetch: async (url, opts) => {
+      restUrlCalled = url;
+      assert.equal(opts.headers.Authorization, 'Bearer token-valido');
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          fields: {
+            data: { stringValue: JSON.stringify(remoteData) },
+            appVersion: { stringValue: '20261219-2303' }
+          }
+        })
+      };
+    },
+    AbortController,
+    document: {
+      getElementById: () => null,
+      createElement: () => toast,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      body: { classList: { toggle: () => {} }, appendChild: () => {} }
+    },
+    localStorage: { getItem: (k) => localValues.get(k) ?? null, setItem: (k, v) => localValues.set(k, String(v)) },
+    window: { addEventListener: () => {} },
+    navigator: { onLine: true, userAgent: '' },
+    TextEncoder,
+    console: { warn: () => {}, error: () => {}, log: () => {} },
+    setTimeout,
+    clearTimeout
+  });
+  vm.runInContext(source, context, { filename: 'cloud-sync.js' });
+  const storage = vm.runInContext('AppStorage', context);
+
+  storage.init(() => {}, () => {});
+  await new Promise((resolve) => setImmediate(resolve));
+
+  const loaded = plain(await storage.load());
+
+  assert.equal(enablePersistenceCalled, false, 'não ativa enablePersistence (evita corrupção do IndexedDB do SDK)');
+  assert.match(restUrlCalled, /firestore\.googleapis\.com\/v1\/projects\/financas-da-casa-c72c9\/databases\/\(default\)\/documents\/financas\/uid-casal$/);
+  assert.equal(loaded['2026-12'][0].id, 'salario-1');
+  assert.equal(loaded.__app.carro[0].pagamentos[0].valor, 650);
+});
+
+test('quando a API REST confirma 404 (conta nova de verdade), carga retorna vazio sem erro', async () => {
+  const localValues = new Map();
+  const docRef = {
+    get: async () => ({ exists: false, metadata: { fromCache: false }, data: () => undefined }),
+    onSnapshot: () => () => {},
+    collection: () => ({ doc: () => ({ set: async () => {} }) })
+  };
+  const db = { settings: () => {}, collection: () => ({ doc: () => docRef }) };
+  const auth = {
+    currentUser: { uid: 'uid-novo', email: 'novo@example.test', getIdToken: async () => 'tok' },
+    setPersistence: async () => {},
+    onAuthStateChanged: (cb) => cb(auth.currentUser)
+  };
+  const firebase = { initializeApp: () => {}, auth: () => auth, firestore: () => db };
+  firebase.auth.Auth = { Persistence: { LOCAL: 'local' } };
+  firebase.firestore.FieldValue = { serverTimestamp: () => 'server-time' };
+  const toast = { classList: { add: () => {}, remove: () => {} }, setAttribute: () => {}, hidden: true };
+
+  const context = vm.createContext({
+    FIREBASE_ENABLED: true,
+    firebaseConfig: { projectId: 'financas-da-casa-c72c9' },
+    firebase,
+    fetch: async () => ({ ok: false, status: 404 }),
+    AbortController,
+    document: {
+      getElementById: () => null,
+      createElement: () => toast,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      body: { classList: { toggle: () => {} }, appendChild: () => {} }
+    },
+    localStorage: { getItem: (k) => localValues.get(k) ?? null, setItem: (k, v) => localValues.set(k, String(v)) },
+    window: { addEventListener: () => {} },
+    navigator: { onLine: true, userAgent: '' },
+    TextEncoder,
+    console: { warn: () => {}, error: () => {}, log: () => {} },
+    setTimeout,
+    clearTimeout
+  });
+  vm.runInContext(source, context, { filename: 'cloud-sync.js' });
+  const storage = vm.runInContext('AppStorage', context);
+
+  storage.init(() => {}, () => {});
+  await new Promise((resolve) => setImmediate(resolve));
+
+  const loaded = plain(await storage.load());
+  assert.deepEqual(loaded, {});
+});

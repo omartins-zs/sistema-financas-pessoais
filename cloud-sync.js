@@ -989,19 +989,82 @@ const AppStorage = (() => {
   // ---------- Modo nuvem (Firebase Auth + Firestore) ----------
   const isUnconfirmedEmptyCache = (snap) => Boolean(snap && !snap.exists && snap.metadata?.fromCache);
 
+  // Leitura direta na API REST oficial do Firestore (HTTPS puro com o token do usuário).
+  // Serve de confirmação quando o SDK devolve !exists ou falha (bug conhecido do cache/WebChannel
+  // do Firestore após limpar cookies/dados do site no Chrome).
+  const fetchCloudDocRest = async (timeoutMs = 12000) => {
+    const projectId = (typeof firebaseConfig !== 'undefined' && firebaseConfig?.projectId)
+      || firebase?.app?.()?.options?.projectId
+      || '';
+    if (!uid || !projectId || typeof fetch !== 'function' || typeof auth?.currentUser?.getIdToken !== 'function') {
+      return null;
+    }
+    const token = await auth.currentUser.getIdToken();
+    if (!token) return null;
+    const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/(default)/documents/financas/${encodeURIComponent(uid)}`;
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const res = await fetch(url, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+        signal: controller?.signal
+      });
+      if (res.status === 404) {
+        return { exists: false, metadata: { fromCache: false, hasPendingWrites: false }, data: () => undefined };
+      }
+      if (!res.ok) {
+        const err = new Error(`Firestore REST HTTP ${res.status}`);
+        err.code = (res.status === 401 || res.status === 403) ? 'permission-denied' : 'unavailable';
+        throw err;
+      }
+      const doc = await res.json();
+      const f = doc?.fields || {};
+      const payload = {
+        data: f.data?.stringValue || '',
+        appVersion: f.appVersion?.stringValue || '',
+        clientId: f.clientId?.stringValue || '',
+        clientUpdatedAt: Number(f.clientUpdatedAt?.integerValue || f.clientUpdatedAt?.doubleValue) || 0
+      };
+      return {
+        exists: true,
+        metadata: { fromCache: false, hasPendingWrites: false },
+        data: () => payload
+      };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
   const fetchServerDocWithTimeout = async (timeoutMs = 12000) => {
     const docRef = db.collection('financas').doc(uid);
     if (navigator.onLine) {
+      let sdkSnap = null;
       let timer = null;
       try {
-        return await Promise.race([
+        sdkSnap = await Promise.race([
           docRef.get({ source: 'server' }),
           new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), timeoutMs); })
         ]);
+        if (sdkSnap && sdkSnap.exists && !sdkSnap.metadata?.fromCache) {
+          return sdkSnap;
+        }
       } catch {
-        /* cai para o get padrão (cache/servidor) */
+        /* tenta confirmação via API REST antes de cair para o get padrão */
       } finally {
         clearTimeout(timer);
+      }
+
+      // Se o SDK disse !exists, veio de cache ou falhou, confirma direto na API REST
+      try {
+        const restSnap = await fetchCloudDocRest(timeoutMs);
+        if (restSnap) return restSnap;
+      } catch {
+        /* cai para o resultado do SDK (se válido) ou para o get padrão */
+      }
+
+      if (sdkSnap && !isUnconfirmedEmptyCache(sdkSnap)) {
+        return sdkSnap;
       }
     }
     const snap = await docRef.get();
@@ -1030,7 +1093,15 @@ const AppStorage = (() => {
       // A leitura e a gravação acontecem na mesma transação. Se outro aparelho
       // gravar primeiro, o Firestore repete esta função com a versão mais recente.
       const result = await db.runTransaction(async (transaction) => {
-        const snap = await transaction.get(docRef);
+        let snap = await transaction.get(docRef);
+        if (!snap.exists && navigator.onLine) {
+          // Rede de segurança: se o SDK devolver !exists falsamente durante a escrita,
+          // confirma via REST antes de gravar para nunca sobrescrever dados da nuvem sem merge.
+          try {
+            const restSnap = await fetchCloudDocRest(6000);
+            if (restSnap?.exists) snap = restSnap;
+          } catch {}
+        }
         if (snap.exists && conferirVersaoRemota(snap.data())) {
           const outdated = new Error('A nuvem foi gravada por uma versão mais nova do app.');
           outdated.code = 'app/outdated-client';
@@ -1294,24 +1365,15 @@ const AppStorage = (() => {
 
     // Em redes móveis e iOS/Safari, o WebChannel padrão do Firestore pode travar;
     // a detecção automática de long-polling evita timeouts na carga inicial.
+    // Não ativamos enablePersistence() (deprecated no SDK 10): o app já mantém espelho
+    // síncrono no localStorage + backups em IndexedDB próprio + retry offline, e a
+    // persistência interna do Firestore corrompe após limpar cookies/dados do site no Chrome,
+    // chegando a devolver exists=false mesmo com o documento presente no servidor.
     try {
       if (typeof db.settings === 'function') {
         db.settings({ experimentalAutoDetectLongPolling: true });
       }
     } catch {}
-
-    // Aguarda a configuração de persistência (com limite para não travar em IndexedDB bloqueado)
-    let persistTimer = null;
-    try {
-      await Promise.race([
-        db.enablePersistence({ synchronizeTabs: true }),
-        new Promise((resolve) => { persistTimer = setTimeout(resolve, 2500); })
-      ]);
-    } catch {
-      /* Se o navegador bloquear IndexedDB multi-aba, o espelho em localStorage garante a persistência */
-    } finally {
-      clearTimeout(persistTimer);
-    }
 
     try {
       await auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);
