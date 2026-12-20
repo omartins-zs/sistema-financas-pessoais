@@ -1228,6 +1228,13 @@ const AppStorage = (() => {
         }
         const raw = snap.data()?.data;
         if (!raw) return;
+        // Primeira resposta do servidor depois de uma carga inicial que falhou
+        if (!isInitialLoadComplete && !snap.metadata.fromCache) {
+          isInitialLoadComplete = true;
+          clearTimeout(recargaTimer);
+          recargaTimer = null;
+          recargaTentativas = 0;
+        }
         if (raw === lastWrittenJson) {
           if (!pendingData && !saveTimer && !isWriting) {
             markLocalClean();
@@ -1426,6 +1433,35 @@ const AppStorage = (() => {
     });
   };
 
+  // Recarga da nuvem quando a primeira leitura falhou e não havia cópia local
+  let recargaTimer = null;
+  let recargaTentativas = 0;
+  const agendarRecargaInicial = () => {
+    clearTimeout(recargaTimer);
+    const delay = Math.min(60000, 4000 * (2 ** recargaTentativas));
+    recargaTentativas += 1;
+    recargaTimer = setTimeout(async () => {
+      recargaTimer = null;
+      if (!uid || !db || isInitialLoadComplete) return;
+      try {
+        const snap = await fetchCloudDoc();
+        if (isInitialLoadComplete) return; // o tempo real já entregou
+        const raw = snap.exists ? snap.data()?.data : '';
+        let remoteObj = {};
+        try { remoteObj = raw ? JSON.parse(raw) : {}; } catch { remoteObj = {}; }
+        lastWrittenJson = raw || '';
+        isInitialLoadComplete = true;
+        recargaTentativas = 0;
+        marcarHistoricoVisto(remoteObj);
+        if (typeof onRemoteUpdate === 'function') onRemoteUpdate(remoteObj);
+        setSyncUI('saved');
+      } catch (err) {
+        setSyncUI('offline', `Ainda sem resposta da nuvem (${err?.code || err?.message || 'desconhecido'}). Tentando de novo...`);
+        agendarRecargaInicial();
+      }
+    }, delay);
+  };
+
   const cloudLoad = async () => {
     if (!uid) return localLoad();
     setSyncUI('loading');
@@ -1451,7 +1487,15 @@ const AppStorage = (() => {
         subscribeRealtime();
         return localFallback;
       }
-      throw err;
+      // Aparelho sem cópia local (ex.: cookies/dados do site limpos) e a nuvem não
+      // respondeu: antes a tela ficava vazia para sempre. Agora escuta em tempo real
+      // e tenta buscar de novo sozinho até os dados chegarem.
+      const codigo = err?.code || err?.message || 'desconhecido';
+      setSyncUI('offline', `Não foi possível carregar seus dados da nuvem (${codigo}). Tentando de novo automaticamente...`);
+      registrarLog('erro', `Falha ao carregar da nuvem sem cópia local (${codigo})`);
+      subscribeRealtime();
+      agendarRecargaInicial();
+      return {};
     }
 
     // Lê local e meta APÓS a resposta da rede para capturar qualquer clique feito durante o carregamento

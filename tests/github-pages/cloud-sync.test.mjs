@@ -282,3 +282,62 @@ test('coleções novas de __app com itens id também são mescladas item a item'
 
   assert.deepEqual(merged.__app.novaColecao.map((x) => x.id).sort(), ['a', 'b']);
 });
+
+test('aparelho sem cópia local cuja primeira leitura da nuvem falha busca de novo sozinho e mostra os dados', async () => {
+  const localValues = new Map();
+  const remoteData = { '2026-12': [{ id: 'conta-1', description: 'Luz', _updatedAt: 100 }] };
+  let getCalls = 0;
+  const docRef = {
+    get: async () => {
+      getCalls += 1;
+      if (getCalls <= 2) { const e = new Error('client is offline'); e.code = 'unavailable'; throw e; }
+      return { exists: true, data: () => ({ data: JSON.stringify(remoteData) }) };
+    },
+    onSnapshot: () => () => {},
+    collection: () => ({ doc: () => ({ set: async () => {} }) })
+  };
+  const db = { enablePersistence: async () => {}, collection: () => ({ doc: () => docRef }) };
+  const auth = {
+    currentUser: { uid: 'household', email: 'familia@example.test' },
+    setPersistence: async () => {},
+    onAuthStateChanged: (cb) => cb({ uid: 'household', email: 'familia@example.test' })
+  };
+  const firebase = { initializeApp: () => {}, auth: () => auth, firestore: () => db };
+  firebase.auth.Auth = { Persistence: { LOCAL: 'local' } };
+  firebase.firestore.FieldValue = { serverTimestamp: () => 'server-time' };
+  const toast = { classList: { add: () => {}, remove: () => {} }, setAttribute: () => {}, hidden: true };
+  const fastTimeout = (fn, ms) => setTimeout(fn, Math.min(ms, 5));
+  const context = vm.createContext({
+    FIREBASE_ENABLED: true,
+    firebaseConfig: {},
+    firebase,
+    document: {
+      getElementById: () => null,
+      createElement: () => toast,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      body: { classList: { toggle: () => {} }, appendChild: () => {} }
+    },
+    localStorage: { getItem: (k) => localValues.get(k) ?? null, setItem: (k, v) => localValues.set(k, String(v)) },
+    window: { addEventListener: () => {} },
+    navigator: { onLine: true, userAgent: '' },
+    TextEncoder,
+    console: { warn: () => {}, error: () => {}, log: () => {} },
+    setTimeout: fastTimeout,
+    clearTimeout
+  });
+  vm.runInContext(source, context, { filename: 'cloud-sync.js' });
+  const storage = vm.runInContext('AppStorage', context);
+
+  let recebido = null;
+  storage.init(() => {}, (data) => { recebido = data; });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  const inicial = await storage.load();
+  assert.deepEqual(plain(inicial), {});
+
+  for (let i = 0; i < 50 && !recebido; i += 1) await new Promise((r) => setTimeout(r, 5));
+  assert.ok(recebido, 'os dados da nuvem chegaram depois da nova tentativa');
+  assert.equal(recebido['2026-12'][0].id, 'conta-1');
+});
