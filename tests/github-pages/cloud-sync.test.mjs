@@ -341,3 +341,55 @@ test('aparelho sem cópia local cuja primeira leitura da nuvem falha busca de no
   assert.ok(recebido, 'os dados da nuvem chegaram depois da nova tentativa');
   assert.equal(recebido['2026-12'][0].id, 'conta-1');
 });
+
+test('se a nuvem continua sem responder e não há nada pendente, recarrega a página uma única vez', async () => {
+  const localValues = new Map();
+  const session = new Map();
+  let reloads = 0;
+  const docRef = {
+    get: async () => { const e = new Error('IndexedDB closed'); e.code = 'unavailable'; throw e; },
+    onSnapshot: () => () => {},
+    collection: () => ({ doc: () => ({ set: async () => {} }) })
+  };
+  const db = { enablePersistence: async () => {}, collection: () => ({ doc: () => docRef }) };
+  const auth = {
+    currentUser: { uid: 'household', email: 'familia@example.test' },
+    setPersistence: async () => {},
+    onAuthStateChanged: (cb) => cb({ uid: 'household', email: 'familia@example.test' })
+  };
+  const firebase = { initializeApp: () => {}, auth: () => auth, firestore: () => db };
+  firebase.auth.Auth = { Persistence: { LOCAL: 'local' } };
+  firebase.firestore.FieldValue = { serverTimestamp: () => 'server-time' };
+  const toast = { classList: { add: () => {}, remove: () => {} }, setAttribute: () => {}, hidden: true };
+  const context = vm.createContext({
+    FIREBASE_ENABLED: true,
+    firebaseConfig: {},
+    firebase,
+    document: {
+      getElementById: () => null,
+      createElement: () => toast,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      body: { classList: { toggle: () => {} }, appendChild: () => {} }
+    },
+    localStorage: { getItem: (k) => localValues.get(k) ?? null, setItem: (k, v) => localValues.set(k, String(v)) },
+    sessionStorage: { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)) },
+    window: { addEventListener: () => {}, location: { reload: () => { reloads += 1; } } },
+    navigator: { onLine: true, userAgent: '' },
+    TextEncoder,
+    console: { warn: () => {}, error: () => {}, log: () => {} },
+    setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)),
+    clearTimeout
+  });
+  vm.runInContext(source, context, { filename: 'cloud-sync.js' });
+  const storage = vm.runInContext('AppStorage', context);
+  storage.init(() => {}, () => {});
+  await new Promise((resolve) => setImmediate(resolve));
+
+  await storage.load();
+  for (let i = 0; i < 80 && reloads === 0; i += 1) await new Promise((r) => setTimeout(r, 5));
+  await new Promise((r) => setTimeout(r, 60));
+
+  assert.equal(reloads, 1);
+});

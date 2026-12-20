@@ -1456,10 +1456,30 @@ const AppStorage = (() => {
         if (typeof onRemoteUpdate === 'function') onRemoteUpdate(remoteObj);
         setSyncUI('saved');
       } catch (err) {
+        if (recarregarPaginaUmaVez()) return;
         setSyncUI('offline', `Ainda sem resposta da nuvem (${err?.code || err?.message || 'desconhecido'}). Tentando de novo...`);
         agendarRecargaInicial();
       }
     }, delay);
+  };
+
+  // Limpar os dados do site com o app aberto apaga o cache (IndexedDB) do Firestore por
+  // baixo do SDK, que fica travado até a página recarregar. Depois de algumas tentativas
+  // sem sucesso, recarrega UMA vez (no máx. a cada 10 min) — só sem nada pendente.
+  const RELOAD_LOAD_KEY = 'financas_casa_reload_carga_nuvem';
+  const recarregarPaginaUmaVez = () => {
+    if (recargaTentativas < 2) return false;
+    if (pendingData || saveTimer || isWriting || getLocalMeta().dirty) return false;
+    try {
+      const ultimo = Number(sessionStorage.getItem(RELOAD_LOAD_KEY)) || 0;
+      if (Date.now() - ultimo < 10 * 60 * 1000) return false;
+      sessionStorage.setItem(RELOAD_LOAD_KEY, String(Date.now()));
+      setSyncUI('loading');
+      window.location.reload();
+      return true;
+    } catch {
+      return false;
+    }
   };
 
   const cloudLoad = async () => {
