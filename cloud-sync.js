@@ -987,22 +987,35 @@ const AppStorage = (() => {
   };
 
   // ---------- Modo nuvem (Firebase Auth + Firestore) ----------
-  const fetchServerDocWithTimeout = async (timeoutMs = 4500) => {
+  const isUnconfirmedEmptyCache = (snap) => Boolean(snap && !snap.exists && snap.metadata?.fromCache);
+
+  const fetchServerDocWithTimeout = async (timeoutMs = 12000) => {
     const docRef = db.collection('financas').doc(uid);
     if (navigator.onLine) {
+      let timer = null;
       try {
         return await Promise.race([
           docRef.get({ source: 'server' }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), timeoutMs))
+          new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), timeoutMs); })
         ]);
       } catch {
         /* cai para o get padrão (cache/servidor) */
+      } finally {
+        clearTimeout(timer);
       }
     }
-    return await docRef.get();
+    const snap = await docRef.get();
+    // Cache local vazio (comum em aparelho novo ou após limpar cookies) não confirma
+    // que a nuvem está vazia — força nova tentativa até o servidor responder de fato.
+    if (isUnconfirmedEmptyCache(snap)) {
+      const err = new Error('Sem confirmação do servidor (cache local vazio)');
+      err.code = 'unavailable';
+      throw err;
+    }
+    return snap;
   };
 
-  const fetchCloudDoc = () => fetchServerDocWithTimeout(5000);
+  const fetchCloudDoc = () => fetchServerDocWithTimeout(12000);
 
   const writeToFirestore = async (data) => {
     if (!uid || !db) return false;
@@ -1187,11 +1200,18 @@ const AppStorage = (() => {
     if (!isCloud || !uid || !db || !navigator.onLine) return;
     if (saveTimer || pendingData || isWriting) return;
     try {
-      const snap = await fetchServerDocWithTimeout(4000);
-      if (!snap || !snap.exists || snap.metadata?.hasPendingWrites) return;
+      const snap = await fetchServerDocWithTimeout(8000);
+      if (!snap || !snap.exists || snap.metadata?.hasPendingWrites || snap.metadata?.fromCache) return;
       conferirVersaoRemota(snap.data());
       const raw = snap.data()?.data;
-      if (!raw || raw === lastWrittenJson) return;
+      if (!raw) return;
+      if (!isInitialLoadComplete) {
+        isInitialLoadComplete = true;
+        clearTimeout(recargaTimer);
+        recargaTimer = null;
+        recargaTentativas = 0;
+      }
+      if (raw === lastWrittenJson) return;
       let remoteObj = null;
       try { remoteObj = JSON.parse(raw); } catch { return; }
       if (!remoteObj || typeof remoteObj !== 'object') return;
@@ -1272,11 +1292,25 @@ const AppStorage = (() => {
     auth = firebase.auth();
     db = firebase.firestore();
 
-    // Aguarda a configuração de persistência antes de iniciar leituras/escritas
+    // Em redes móveis e iOS/Safari, o WebChannel padrão do Firestore pode travar;
+    // a detecção automática de long-polling evita timeouts na carga inicial.
     try {
-      await db.enablePersistence({ synchronizeTabs: true });
+      if (typeof db.settings === 'function') {
+        db.settings({ experimentalAutoDetectLongPolling: true });
+      }
+    } catch {}
+
+    // Aguarda a configuração de persistência (com limite para não travar em IndexedDB bloqueado)
+    let persistTimer = null;
+    try {
+      await Promise.race([
+        db.enablePersistence({ synchronizeTabs: true }),
+        new Promise((resolve) => { persistTimer = setTimeout(resolve, 2500); })
+      ]);
     } catch {
       /* Se o navegador bloquear IndexedDB multi-aba, o espelho em localStorage garante a persistência */
+    } finally {
+      clearTimeout(persistTimer);
     }
 
     try {
@@ -1308,6 +1342,9 @@ const AppStorage = (() => {
       } else {
         uid = null;
         isInitialLoadComplete = false;
+        clearTimeout(recargaTimer);
+        recargaTimer = null;
+        recargaTentativas = 0;
         if (unsubscribeSnapshot) {
           try { unsubscribeSnapshot(); } catch {}
           unsubscribeSnapshot = null;
@@ -1636,6 +1673,13 @@ const AppStorage = (() => {
       const snap = await fetchCloudDoc();
       const raw = snap.exists ? snap.data()?.data : '';
       const remote = raw ? JSON.parse(raw) : {};
+      if (!snap.metadata?.fromCache) {
+        isInitialLoadComplete = true;
+        clearTimeout(recargaTimer);
+        recargaTimer = null;
+        recargaTentativas = 0;
+      }
+      if (!unsubscribeSnapshot) subscribeRealtime();
       const isLocalDirty = Boolean(meta.dirty);
       const merged = (meta.uid === uid && hasEntries(local))
         ? mergeAllData(local, remote, isLocalDirty)
@@ -1653,6 +1697,7 @@ const AppStorage = (() => {
           if (!queuedSaved) return;
         }
       } else {
+        lastWrittenJson = raw || '';
         if (!localSave(merged, false)) {
           setSyncUI('error', 'Não foi possível atualizar a cópia local deste aparelho.');
           return;

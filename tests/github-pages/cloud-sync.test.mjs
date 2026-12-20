@@ -393,3 +393,76 @@ test('se a nuvem continua sem responder e não há nada pendente, recarrega a p�
 
   assert.equal(reloads, 1);
 });
+
+test('cache local vazio (fromCache sem exists) não finge nuvem vazia: tenta de novo até o servidor responder', async () => {
+  const localValues = new Map();
+  const remoteData = { '2026-12': [{ id: 'aluguel-1', description: 'Aluguel', _updatedAt: 200 }] };
+  let serverCalls = 0;
+  let dbSettingsApplied = null;
+  const docRef = {
+    get: async (opts) => {
+      if (opts?.source === 'server') {
+        serverCalls += 1;
+        if (serverCalls === 1) {
+          const e = new Error('timeout');
+          e.code = 'unavailable';
+          throw e;
+        }
+        return { exists: true, metadata: { fromCache: false }, data: () => ({ data: JSON.stringify(remoteData) }) };
+      }
+      // Fallback do cache local em aparelho novo devolve documento inexistente do cache
+      return { exists: false, metadata: { fromCache: true }, data: () => undefined };
+    },
+    onSnapshot: () => () => {},
+    collection: () => ({ doc: () => ({ set: async () => {} }) })
+  };
+  const db = {
+    settings: (cfg) => { dbSettingsApplied = cfg; },
+    enablePersistence: async () => {},
+    collection: () => ({ doc: () => docRef })
+  };
+  const auth = {
+    currentUser: { uid: 'household', email: 'familia@example.test' },
+    setPersistence: async () => {},
+    onAuthStateChanged: (cb) => cb({ uid: 'household', email: 'familia@example.test' })
+  };
+  const firebase = { initializeApp: () => {}, auth: () => auth, firestore: () => db };
+  firebase.auth.Auth = { Persistence: { LOCAL: 'local' } };
+  firebase.firestore.FieldValue = { serverTimestamp: () => 'server-time' };
+  const toast = { classList: { add: () => {}, remove: () => {} }, setAttribute: () => {}, hidden: true };
+  const context = vm.createContext({
+    FIREBASE_ENABLED: true,
+    firebaseConfig: {},
+    firebase,
+    document: {
+      getElementById: () => null,
+      createElement: () => toast,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      body: { classList: { toggle: () => {} }, appendChild: () => {} }
+    },
+    localStorage: { getItem: (k) => localValues.get(k) ?? null, setItem: (k, v) => localValues.set(k, String(v)) },
+    window: { addEventListener: () => {} },
+    navigator: { onLine: true, userAgent: '' },
+    TextEncoder,
+    console: { warn: () => {}, error: () => {}, log: () => {} },
+    setTimeout: (fn, ms) => setTimeout(fn, Math.min(ms, 5)),
+    clearTimeout
+  });
+  vm.runInContext(source, context, { filename: 'cloud-sync.js' });
+  const storage = vm.runInContext('AppStorage', context);
+
+  let recebido = null;
+  storage.init(() => {}, (data) => { recebido = data; });
+  await new Promise((resolve) => setImmediate(resolve));
+
+  assert.equal(dbSettingsApplied?.experimentalAutoDetectLongPolling, true, 'ativa long-polling automático para redes móveis');
+
+  const inicial = await storage.load();
+  assert.deepEqual(plain(inicial), {});
+
+  for (let i = 0; i < 60 && !recebido; i += 1) await new Promise((r) => setTimeout(r, 5));
+  assert.ok(recebido, 'dados do servidor chegam após ignorar cache local vazio');
+  assert.equal(recebido['2026-12'][0].id, 'aluguel-1');
+});
