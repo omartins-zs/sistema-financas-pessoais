@@ -13,7 +13,7 @@ const applyTheme = (theme) => {
 
   const metaTheme = document.getElementById('metaThemeColor');
   if (metaTheme) {
-    metaTheme.content = theme === 'dark' ? '#1e293b' : '#ffffff';
+    metaTheme.content = theme === 'dark' ? '#1e293b' : '#e6ebf1';
   }
 };
 

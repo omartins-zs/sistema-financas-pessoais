@@ -5,46 +5,62 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --app-primary: #4f6ef7;
-  --app-primary-dark: #3b5de7;
-  --app-primary-soft: #eef2ff;
-  --app-bg: #f0f4f8;
-  --app-surface: #ffffff;
-  --app-surface-2: #f8fafc;
-  --app-border: #e2e8f0;
+  /* Tema claro suave (tons matte/pedra sem branco estourado, confortável aos olhos) */
+  --app-primary: #3b59c4;
+  --app-primary-dark: #2c46a3;
+  --app-primary-soft: #d7e0f4;
+  --app-bg: #dde3ea;
+  --app-surface: #eceff4;
+  --app-surface-2: #e2e7ee;
+  --app-border: #c2ccd8;
   /* borda própria dos campos de formulário: mais forte que a dos cards para o campo aparecer */
-  --app-input-border: #b6c2d2;
-  --app-text: #1e293b;
-  --app-text-muted: #64748b;
-  --app-text-faint: #94a3b8;
-  --app-shadow: rgba(15, 23, 42, 0.08);
-  --app-income: #10b981;
-  --app-expense: #ef4444;
-  --app-investment: #8b5cf6;
-  --app-balance: #6366f1;
-  --app-paid: #22c55e;
-  --app-reserved: #f59e0b;
-  --app-unpaid: #ef4444;
+  --app-input-border: #94a3b8;
+  --app-text: #1c2533;
+  --app-text-muted: #465468;
+  --app-text-faint: #58677b;
+  --app-shadow: rgba(15, 23, 42, 0.09);
+  --app-income: #0e7452;
+  --app-expense: #be3636;
+  --app-investment: #6946bf;
+  --app-balance: #4247b5;
+  --app-paid: #157845;
+  --app-reserved: #9c5b07;
+  --app-unpaid: #be3636;
   --app-radius: 14px;
   --app-radius-sm: 10px;
-  --chart-grid: #e2e8f0;
-  --chart-text: #64748b;
-  --status-pago-bg: #f0fdf4;
-  --status-pago-text: #15803d;
-  --status-pago-border: #bbf7d0;
-  --status-reservado-bg: #fffbeb;
-  --status-reservado-text: #b45309;
-  --status-reservado-border: #fde68a;
-  --status-nao-bg: #fef2f2;
-  --status-nao-text: #b91c1c;
-  --status-nao-border: #fecaca;
-  --category-bg: #f1f5f9;
-  --category-text: #475569;
-  --header-bg: #ffffff;
-  --header-elevated: #f8fafc;
-  --btn-hover: #eef2ff;
-  --danger-soft: rgba(239, 68, 68, 0.12);
+  --chart-grid: #c2ccd8;
+  --chart-text: #465468;
+  --status-pago-bg: #cfe6d5;
+  --status-pago-text: #11532d;
+  --status-pago-border: #97c8a5;
+  --status-reservado-bg: #ede0c2;
+  --status-reservado-text: #734205;
+  --status-reservado-border: #d2b474;
+  --status-nao-bg: #ecd1d1;
+  --status-nao-text: #8b1e1e;
+  --status-nao-border: #d89f9f;
+  --category-bg: #d6dfe9;
+  --category-text: #324054;
+  --header-bg: #e6ebf1;
+  --header-elevated: #dae1ea;
+  --btn-hover: #d5dfeb;
+  --danger-soft: rgba(190, 54, 54, 0.13);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* Alinha utilitários do Bootstrap ao tema claro suave */
+  --bs-body-bg: var(--app-bg);
+  --bs-body-color: var(--app-text);
+  --bs-secondary-bg: var(--app-surface-2);
+  --bs-tertiary-bg: var(--header-elevated);
+  --bs-border-color: var(--app-border);
+  --bs-primary: var(--app-primary);
+  --bs-primary-rgb: 59, 89, 196;
+  --bs-success: var(--app-income);
+  --bs-success-rgb: 14, 116, 82;
+  --bs-danger: var(--app-expense);
+  --bs-danger-rgb: 190, 54, 54;
+  --bs-warning: var(--app-reserved);
+  --bs-warning-rgb: 156, 91, 7;
+  --bs-link-color: var(--app-primary);
 }
 
 [data-theme="dark"] {
@@ -651,11 +667,11 @@ body {
 }
 
 .row-action--duplicate {
-  background: #0ea5e9;
+  background: #0c82b6;
 }
 
 .row-action--duplicate:hover {
-  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.45);
+  box-shadow: 0 4px 14px rgba(12, 130, 182, 0.4);
 }
 
 .row-action--edit {
@@ -906,9 +922,15 @@ body {
 .entries-panel--income .entries-panel__title i { color: var(--app-income); }
 .entries-panel--expense .entries-panel__title i { color: var(--app-expense); }
 .entries-panel--investment .entries-panel__title i { color: var(--app-investment); }
-.entries-panel--income .badge { background: var(--app-income) !important; }
-.entries-panel--expense .badge { background: var(--app-expense) !important; }
-.entries-panel--investment .badge { background: var(--app-investment) !important; }
+.entries-panel--income .entries-panel__head .badge { background: var(--app-income) !important; color: #fff; }
+.entries-panel--expense .entries-panel__head .badge { background: var(--app-expense) !important; color: #fff; }
+.entries-panel--investment .entries-panel__head .badge { background: var(--app-investment) !important; color: #fff; }
+
+.entries-panel__body .badge.text-bg-light {
+  background: var(--category-bg) !important;
+  color: var(--app-text) !important;
+  border-color: var(--app-border) !important;
+}
 
 .entries-panel__subtotal {
   font-size: clamp(0.95rem, 2.8vw, 1.08rem);
@@ -1231,15 +1253,15 @@ body {
 }
 
 .person-tag--gabriel {
-  background: color-mix(in srgb, #3b82f6 18%, var(--app-surface-2));
-  color: #2563eb;
-  border: 1px solid color-mix(in srgb, #3b82f6 35%, transparent);
+  background: color-mix(in srgb, #3b6fd8 16%, var(--app-surface-2));
+  color: #2450b2;
+  border: 1px solid color-mix(in srgb, #3b6fd8 34%, transparent);
 }
 
 .person-tag--barbara {
-  background: color-mix(in srgb, #ec4899 18%, var(--app-surface-2));
-  color: #db2777;
-  border: 1px solid color-mix(in srgb, #ec4899 35%, transparent);
+  background: color-mix(in srgb, #d44787 16%, var(--app-surface-2));
+  color: #a82464;
+  border: 1px solid color-mix(in srgb, #d44787 34%, transparent);
 }
 
 .person-tag--casa {
@@ -1249,9 +1271,9 @@ body {
 }
 
 .person-tag--familia {
-  background: color-mix(in srgb, #14b8a6 16%, var(--app-surface-2));
-  color: #0d9488;
-  border: 1px solid color-mix(in srgb, #14b8a6 35%, transparent);
+  background: color-mix(in srgb, #0f8a7d 16%, var(--app-surface-2));
+  color: #0d6f67;
+  border: 1px solid color-mix(in srgb, #0f8a7d 34%, transparent);
 }
 
 [data-theme="dark"] .person-tag--gabriel {

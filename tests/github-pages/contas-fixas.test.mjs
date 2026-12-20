@@ -348,6 +348,39 @@ test('campos de formulário têm fundo e borda próprios nos dois temas', async 
   }
 });
 
+test('tema claro usa superfícies suaves sem branco estourado e mantém contraste legível (WCAG AA)', async () => {
+  const style = await read('style.css');
+  const lightBlock = style.slice(style.indexOf('[data-theme="light"] {'), style.indexOf('[data-theme="dark"] {'));
+  const token = (name) => {
+    const m = lightBlock.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`));
+    assert.ok(m, `token ${name} não encontrado no tema claro`);
+    return m[1].toLowerCase();
+  };
+  const lum = (hex) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrast = (a, b) => {
+    const [l1, l2] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (l1 + 0.05) / (l2 + 0.05);
+  };
+
+  // Superfícies claras mas suaves (sem #ffffff brilhante que cansa a vista)
+  for (const bg of ['--app-bg', '--app-surface', '--app-surface-2', '--header-bg']) {
+    const hex = token(bg);
+    assert.notEqual(hex, '#ffffff', `${bg} não deve usar branco puro estourado`);
+    assert.ok(lum(hex) >= 0.65 && lum(hex) <= 0.9, `${bg} (${hex}) deve ser claro e suave (luminância ${lum(hex).toFixed(2)})`);
+  }
+
+  const surface = token('--app-surface');
+  // Texto e cores semânticas principais com contraste >= 4.5:1 sobre a superfície dos cards
+  for (const fg of ['--app-text', '--app-text-muted', '--app-text-faint', '--app-primary', '--app-income', '--app-expense', '--app-investment', '--app-reserved']) {
+    const ratio = contrast(token(fg), surface);
+    assert.ok(ratio >= 4.5, `${fg} (${token(fg)}) sobre ${surface} precisa de contraste >= 4.5:1 (atual: ${ratio.toFixed(2)}:1)`);
+  }
+});
+
 test('versão aparece no padrão BR (dia/mês/ano e horário) sem mudar o formato interno', async () => {
   const bootstrap = await read('js/80-bootstrap-pwa.js');
   const html = await read('index.html');
