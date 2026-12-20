@@ -858,6 +858,8 @@
       if (!alvo) return;
       const ok = await confirmAction({ title: 'Excluir pagamento?', text: `${formatCurrency(alvo.valor)} em ${fmtDate(alvo.data)} será removido.`, icon: 'warning', confirmText: 'Sim, excluir' });
       if (!ok) return;
+      // Tombstone: o merge une pagamentos dos dois aparelhos, então a exclusão precisa ser registrada
+      window.registrarExclusaoIds?.([pagId]);
       upsert('carro', { ...c, pagamentos: (c.pagamentos || []).filter((p) => p.id !== pagId) });
       notify.info('Pagamento excluído.');
     },

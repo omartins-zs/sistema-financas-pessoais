@@ -238,3 +238,47 @@ test('bloqueia documento acima do limite seguro antes de escrever e mantém a c�
   assert.equal(harness.getTransactionWrites(), 0);
   assert.equal(harness.getRemote()['2026-10'][0].id, 'remote-old');
 });
+
+test('carro desatualizado em um aparelho recebe o valor mais novo da nuvem', () => {
+  const storage = createAppStorage({ syncedAt: 500, dirty: false });
+  const local = { __app: { carro: [{ id: 'carro-1', nome: 'Onix', valorTotal: 1000, pagamentos: [], _updatedAt: 100 }] } };
+  const remote = { __app: { carro: [{ id: 'carro-1', nome: 'Onix', valorTotal: 1000, pagamentos: [{ id: 'p1', valor: 650 }], _updatedAt: 400 }] } };
+
+  // Aparelho sem edição pendente: a nuvem vence (antes a cópia local sempre vencia)
+  const merged = plain(storage.mergeAllData(local, remote, false));
+  const carro = merged.__app.carro[0];
+
+  assert.equal(carro._updatedAt, 400);
+  assert.deepEqual(carro.pagamentos.map((p) => p.id), ['p1']);
+});
+
+test('carro: une pagamentos registrados em aparelhos diferentes e respeita exclusão', () => {
+  const storage = createAppStorage();
+  const deletedAt = Date.now() - 1_000;
+  const local = {
+    __app: {
+      _deleted: { 'p-excluido': deletedAt },
+      carro: [{ id: 'carro-1', valorTotal: 1000, _updatedAt: 300, pagamentos: [{ id: 'p-local', valor: 100 }] }]
+    }
+  };
+  const remote = {
+    __app: {
+      carro: [{ id: 'carro-1', valorTotal: 1000, _updatedAt: 200, pagamentos: [{ id: 'p-remoto', valor: 200 }, { id: 'p-excluido', valor: 50 }] }]
+    }
+  };
+
+  const merged = plain(storage.mergeAllData(local, remote));
+  const ids = merged.__app.carro[0].pagamentos.map((p) => p.id).sort();
+
+  assert.deepEqual(ids, ['p-local', 'p-remoto']);
+});
+
+test('coleções novas de __app com itens id também são mescladas item a item', () => {
+  const storage = createAppStorage();
+  const local = { __app: { novaColecao: [{ id: 'a', v: 1, _updatedAt: 100 }] } };
+  const remote = { __app: { novaColecao: [{ id: 'b', v: 2, _updatedAt: 100 }] } };
+
+  const merged = plain(storage.mergeAllData(local, remote));
+
+  assert.deepEqual(merged.__app.novaColecao.map((x) => x.id).sort(), ['a', 'b']);
+});

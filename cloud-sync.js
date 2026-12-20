@@ -335,6 +335,10 @@ const AppStorage = (() => {
     if (Array.isArray(localItem.movimentacoes) || Array.isArray(remoteItem.movimentacoes)) {
       winner.movimentacoes = mergeSubListById(remoteItem.movimentacoes, localItem.movimentacoes, deletedMap);
     }
+    // Pagamentos do carro: une os registrados em cada aparelho (exclusões via tombstone)
+    if (Array.isArray(localItem.pagamentos) || Array.isArray(remoteItem.pagamentos)) {
+      winner.pagamentos = mergeSubListById(remoteItem.pagamentos, localItem.pagamentos, deletedMap);
+    }
     return winner;
   };
 
@@ -440,7 +444,16 @@ const AppStorage = (() => {
     });
 
     // Módulos em __app
-    const collections = ['metas', 'reservas', 'cartoes', 'comprasCartao', 'investimentos', 'patrimonio', 'assinaturas', 'passeios'];
+    // Toda lista de itens com id em __app é mesclada item a item. Sem isso a coleção
+    // caía no spread abaixo e a cópia LOCAL vencia sempre (ex.: carro desatualizado
+    // em um aparelho nunca recebia o valor novo do outro e ainda o sobrescrevia).
+    const BASE_COLLECTIONS = ['metas', 'reservas', 'cartoes', 'comprasCartao', 'investimentos', 'patrimonio', 'assinaturas', 'passeios', 'carro'];
+    const ehListaDeItens = (lista) => Array.isArray(lista) && lista.some((x) => x && typeof x === 'object' && x.id);
+    const collections = [...new Set([
+      ...BASE_COLLECTIONS,
+      ...[...Object.keys(appR), ...Object.keys(appL)].filter((k) =>
+        !k.startsWith('_') && k !== 'historico' && (ehListaDeItens(appL[k]) || ehListaDeItens(appR[k])))
+    ])];
     const mergedApp = { ...appR, ...appL, _deleted: deletedMap };
 
     collections.forEach((col) => {
