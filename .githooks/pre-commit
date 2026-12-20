@@ -45,9 +45,13 @@ if [ -f "index.html" ]; then
 
     # Gera nova versão automática com Data e Horário (ex: 20261024-1245)
     NEW_VERSION=$(date +"%Y%m%d-%H%M")
-    if [ "$OLD_VERSION" = "$NEW_VERSION" ]; then
-        NEW_VERSION=$(date +"%Y%m%d-%H%M%S")
-    fi
+    # Dois commits no mesmo minuto: avança o minuto (nunca acrescenta segundos, que
+    # quebram o formato AAAAMMDD-HHMM usado no ?v= e na trava de versão da nuvem)
+    OFFSET=1
+    while [ -n "$OLD_VERSION" ] && [ ! "$NEW_VERSION" \> "$OLD_VERSION" ] && [ "$OFFSET" -le 120 ]; do
+        NEW_VERSION=$(date -d "+$OFFSET minute" +"%Y%m%d-%H%M" 2>/dev/null || date -v+${OFFSET}M +"%Y%m%d-%H%M")
+        OFFSET=$((OFFSET + 1))
+    done
 
     if [ -n "$OLD_VERSION" ] && [ "$OLD_VERSION" != "$NEW_VERSION" ]; then
         echo "[AUTO-VERSION] Atualizando versao com data e horario: $OLD_VERSION -> $NEW_VERSION"
