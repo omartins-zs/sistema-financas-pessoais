@@ -188,3 +188,40 @@ test('integração: formulário, edição, cópia de mês, eventos, histórico e
   assert.match(css, /\.expense-group-bar\s*\{/);
   assert.match(css, /\.pay-period-picker\s*\{/);
 });
+
+test('layout da tabela de despesas usa colgroup e table-layout fixed para não gerar scroll horizontal no desktop', async () => {
+  const html = await read('index.html');
+  const css = await read('style.css');
+
+  // Todas as 3 tabelas usam <colgroup> coerente com o número de colunas
+  const expenseTableMatch = html.match(/<table class="entries-table entries-table--expense" id="expenseTable">([\s\S]*?)<\/table>/);
+  assert.ok(expenseTableMatch, 'expenseTable deve ter a classe entries-table--expense');
+  const expenseCols = expenseTableMatch[1].match(/<col class="col-[a-z]+">/g) || [];
+  assert.equal(expenseCols.length, 9, 'tabela de despesas deve definir 9 colunas no colgroup');
+
+  for (const id of ['incomeTable', 'investmentTable']) {
+    const m = html.match(new RegExp(`<table class="entries-table" id="${id}">([\\s\\S]*?)<\\/table>`));
+    assert.ok(m, `${id} encontrado`);
+    const cols = m[1].match(/<col class="col-[a-z]+">/g) || [];
+    assert.equal(cols.length, 8, `${id} deve definir 8 colunas no colgroup`);
+  }
+
+  // CSS fixa largura em 100% e soma das colunas fixas cabe nos containers xl (1082px) e xxl (1262px) com folga para Descrição
+  assert.match(css, /\.entries-table\s*\{[^}]*table-layout:\s*fixed;/);
+
+  const sumCols = (block) => {
+    let total = 0;
+    for (const [, px] of block.matchAll(/\.entries-table--expense col\.col-(?!desc\b)[a-z]+\s*\{\s*width:\s*(\d+)px;\s*\}/g)) {
+      total += Number(px);
+    }
+    return total;
+  };
+
+  const xxlBlock = css.slice(css.indexOf('/* Tabela de despesas (9 colunas'), css.indexOf('.entries-table--expense thead th'));
+  const xlBlock = css.slice(css.indexOf('@media (min-width: 1200px) and (max-width: 1399.98px)'));
+  const sumXxl = sumCols(xxlBlock);
+  const sumXl = sumCols(xlBlock);
+
+  assert.ok(sumXxl > 0 && sumXxl <= 1050, `soma das colunas fixas em xxl (${sumXxl}px) deve deixar espaço amplo para Descrição dentro de ~1262px`);
+  assert.ok(sumXl > 0 && sumXl <= 900, `soma das colunas fixas em xl (${sumXl}px) deve deixar espaço amplo para Descrição dentro de ~1082px`);
+});

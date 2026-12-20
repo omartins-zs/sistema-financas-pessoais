@@ -935,22 +935,40 @@ body {
 
 .entries-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0 10px;
-  font-size: clamp(0.84rem, 2.2vw, 0.92rem);
+  font-size: clamp(0.84rem, 2.2vw, 0.9rem);
   margin-bottom: 0;
 }
 
+.entries-table col.col-desc { width: auto; }
+.entries-table col.col-tag { width: 92px; }
+.entries-table col.col-category { width: 150px; }
+.entries-table col.col-value { width: 128px; }
+.entries-table col.col-status { width: 196px; }
+.entries-table col.col-due { width: 96px; }
+.entries-table col.col-obs { width: 128px; }
+.entries-table col.col-actions { width: 136px; }
+
 .entries-table thead th {
-  padding: 0 14px 6px;
-  font-size: 0.68rem;
+  padding: 0 10px 6px;
+  font-size: 0.67rem;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: var(--app-text-faint);
   background: transparent !important;
   border: none !important;
   white-space: nowrap;
+}
+
+.entries-table thead th:first-child {
+  padding-left: 14px;
+}
+
+.entries-table thead th:last-child {
+  padding-right: 14px;
 }
 
 .entries-table tbody tr {
@@ -962,7 +980,7 @@ body {
 }
 
 .entries-table tbody td {
-  padding: 14px 16px;
+  padding: 12px 10px;
   vertical-align: middle;
   background: var(--app-surface-2);
   border: none;
@@ -970,12 +988,74 @@ body {
 }
 
 .entries-table tbody td:first-child {
+  padding-left: 14px;
   border-radius: 14px 0 0 14px;
   font-weight: 600;
 }
 
 .entries-table tbody td:last-child {
+  padding-right: 14px;
   border-radius: 0 14px 14px 0;
+}
+
+.entries-table td.value-income,
+.entries-table td.value-expense,
+.entries-table td.value-investment {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.entries-table .card-value-com-terceiros {
+  white-space: normal;
+  line-height: 1.2;
+}
+
+.entries-table .category-tag {
+  max-width: 100%;
+  padding: 0.22rem 0.55rem;
+  line-height: 1.25;
+  border-radius: 14px;
+  overflow-wrap: break-word;
+}
+
+/* Tabela de despesas (9 colunas: inclui Período e botão de gasto fixo) */
+.entries-table--expense col.col-tag { width: 88px; }
+.entries-table--expense col.col-category { width: 142px; }
+.entries-table--expense col.col-value { width: 124px; }
+.entries-table--expense col.col-status { width: 186px; }
+.entries-table--expense col.col-period { width: 118px; }
+.entries-table--expense col.col-due { width: 92px; }
+.entries-table--expense col.col-obs { width: 96px; }
+.entries-table--expense col.col-actions { width: 158px; }
+
+.entries-table--expense thead th {
+  padding: 0 8px 6px;
+}
+
+.entries-table--expense thead th:first-child,
+.entries-table--expense tbody td:first-child {
+  padding-left: 14px;
+}
+
+.entries-table--expense thead th:last-child,
+.entries-table--expense tbody td:last-child {
+  padding-right: 14px;
+}
+
+.entries-table--expense tbody td {
+  padding: 12px 8px;
+}
+
+.entries-table--expense .row-actions {
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+
+.entries-table--expense .row-action {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 0.86rem;
 }
 
 .entries-panel--income .entries-table tbody td {
@@ -1215,6 +1295,10 @@ body {
   white-space: nowrap;
 }
 
+.entries-table .cell-obs {
+  max-width: none;
+}
+
 /* ---- Cards mobile / tablet ---- */
 
 .entries-cards {
@@ -1298,6 +1382,14 @@ body {
   max-width: 200px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.entries-table .cell-description {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: break-word;
+  line-height: 1.35;
 }
 
 .entry-card__footer {
@@ -1678,25 +1770,6 @@ body {
   }
 }
 
-/* Tabela: scroll horizontal (somente desktop estreito com tabela) */
-@media (min-width: 1200px) and (max-width: 1399.98px) {
-  .entries-table-wrap {
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .cell-description {
-    max-width: 180px;
-  }
-
-  .entries-table tbody td {
-    padding: 12px 14px;
-  }
-
-  .entries-table .status-picker {
-    max-width: 190px;
-  }
-}
-
 .entries-table .status-picker {
   width: 100%;
   max-width: 168px;
@@ -1708,11 +1781,99 @@ body {
 
 @media (min-width: 1200px) {
   .entries-table .status-picker {
-    max-width: 220px;
+    max-width: 100%;
+  }
+
+  .entries-table .status-picker__btn {
+    flex: 1 1 auto;
   }
 
   .entries-table .status-picker__btn span {
     display: inline;
+  }
+
+  .entries-table--expense .status-picker {
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .entries-table--expense .status-picker__btn {
+    padding: 0.34rem 0.32rem;
+    gap: 0.2rem;
+    font-size: 0.72rem;
+  }
+
+  .entries-table--expense .status-picker__btn i {
+    font-size: 0.76rem;
+  }
+}
+
+/* Tabela: proporções compactas em desktop xl (1200px–1399px) sem scroll horizontal */
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+  .entries-table col.col-tag { width: 84px; }
+  .entries-table col.col-category { width: 132px; }
+  .entries-table col.col-value { width: 114px; }
+  .entries-table col.col-status { width: 182px; }
+  .entries-table col.col-due { width: 90px; }
+  .entries-table col.col-obs { width: 96px; }
+  .entries-table col.col-actions { width: 126px; }
+
+  .entries-table tbody td {
+    padding: 11px 8px;
+  }
+
+  .entries-table--expense col.col-tag { width: 78px; }
+  .entries-table--expense col.col-category { width: 118px; }
+  .entries-table--expense col.col-value { width: 108px; }
+  .entries-table--expense col.col-status { width: 170px; }
+  .entries-table--expense col.col-period { width: 108px; }
+  .entries-table--expense col.col-due { width: 82px; }
+  .entries-table--expense col.col-obs { width: 66px; }
+  .entries-table--expense col.col-actions { width: 144px; }
+
+  .entries-table--expense thead th {
+    padding: 0 6px 6px;
+    font-size: 0.65rem;
+    letter-spacing: 0.04em;
+  }
+
+  .entries-table--expense tbody td {
+    padding: 11px 6px;
+  }
+
+  .entries-table--expense thead th:first-child,
+  .entries-table--expense tbody td:first-child {
+    padding-left: 14px;
+  }
+
+  .entries-table--expense thead th:last-child,
+  .entries-table--expense tbody td:last-child {
+    padding-right: 14px;
+  }
+
+  .entries-table--expense .status-picker__btn {
+    padding: 0.32rem 0.26rem;
+    gap: 0.16rem;
+    font-size: 0.69rem;
+  }
+
+  .entries-table--expense .status-picker__btn i {
+    font-size: 0.72rem;
+  }
+
+  .entries-table--expense .pay-period-picker__btn {
+    font-size: 0.69rem;
+    padding: 0.22rem 0.36rem;
+  }
+
+  .entries-table--expense .row-actions {
+    gap: 4px;
+  }
+
+  .entries-table--expense .row-action {
+    width: 28px;
+    height: 28px;
+    font-size: 0.82rem;
   }
 }
 
